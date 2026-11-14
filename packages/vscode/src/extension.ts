@@ -1,7 +1,17 @@
 import * as vscode from "vscode";
-import { Git, ReviewStore, blame, fileAtRevision, reviewsByCommit, type Review, type ReviewFile } from "@codestudy/core";
-
-const SCHEME = "codestudy";
+import {
+  Git,
+  ReviewStore,
+  blame,
+  fileAtRevision,
+  pendingSuggestions,
+  reviewsByCommit,
+  visibleThreads,
+  type Review,
+  type ReviewFile,
+} from "@codestudy/core";
+import { ReviewComments } from "./comments.js";
+import { SCHEME, parseRevisionUri, revisionUri } from "./uris.js";
 
 /** Repository context, resolved once from the first workspace folder. */
 interface Repo {
@@ -33,25 +43,24 @@ async function requireRepo(): Promise<Repo | undefined> {
   return repo ?? undefined;
 }
 
-// ---- Files at a revision, served as read-only virtual documents: codestudy:/path?rev ----
-
-function revisionUri(path: string, revision: string | null): vscode.Uri {
-  return vscode.Uri.from({ scheme: SCHEME, path: "/" + path, query: revision ?? "empty" });
-}
+// ---- Files at a revision, served as read-only virtual documents (see uris.ts) ----
 
 class RevisionContentProvider implements vscode.TextDocumentContentProvider {
   async provideTextDocumentContent(uri: vscode.Uri): Promise<string> {
     const repo = await getRepo();
-    if (!repo || uri.query === "empty") return "";
-    return (await fileAtRevision(repo.git, uri.query, uri.path.slice(1))) ?? "";
+    const ref = parseRevisionUri(uri);
+    if (!repo || !ref?.revision) return "";
+    return (await fileAtRevision(repo.git, ref.revision, ref.path)) ?? "";
   }
 }
 
 const short = (sha: string | null) => (sha ? sha.slice(0, 7) : "empty");
 
 async function openDiff(file: ReviewFile, from: string | null, to: string, review: Review) {
-  const left = revisionUri(file.oldPath ?? file.path, file.status === "A" && from === review.base ? null : from);
-  const right = revisionUri(file.path, file.status === "D" ? null : to);
+  const reviewId = review.id;
+  const leftRev = file.status === "A" && from === review.base ? null : from;
+  const left = revisionUri({ path: file.oldPath ?? file.path, revision: leftRev, reviewId });
+  const right = revisionUri({ path: file.path, revision: file.status === "D" ? null : to, reviewId });
   await vscode.commands.executeCommand("vscode.diff", left, right, `${file.path} (${short(from)} ↔ ${short(to)})`);
 }
 
@@ -71,7 +80,9 @@ class ReviewTree implements vscode.TreeDataProvider<Node> {
     if (node.kind === "review") {
       const r = node.review;
       const item = new vscode.TreeItem(r.title, vscode.TreeItemCollapsibleState.Collapsed);
-      item.description = `${r.id} · ${r.state} · ${r.revisions.length} commit(s)`;
+      const pending = pendingSuggestions(r);
+      item.description =
+        `${r.id} · ${r.state} · ${r.revisions.length} commit(s)` + (pending ? ` · ${pending} AI to review` : "");
       item.tooltip = new vscode.MarkdownString(
         `**${r.title}** (${r.id})\n\n${r.revisions.map((c) => `- \`${short(c.sha)}\` ${c.subject} — ${c.author}`).join("\n")}` +
           (r.summary ? `\n\n---\n${r.summary}` : ""),
@@ -82,8 +93,12 @@ class ReviewTree implements vscode.TreeDataProvider<Node> {
     }
     const { file, review } = node;
     const item = new vscode.TreeItem(file.path, vscode.TreeItemCollapsibleState.None);
-    const threads = review.threads.filter((t) => t.anchor.path === file.path).length;
-    item.description = [file.status, threads ? `${threads} comment(s)` : ""].filter(Boolean).join(" · ");
+    const fileThreads = visibleThreads(review).filter((t) => t.anchor.path === file.path);
+    const open = fileThreads.filter((t) => !t.resolved).length;
+    const resolved = fileThreads.length - open;
+    item.description = [file.status, open ? `${open} open` : "", resolved ? `${resolved} resolved` : ""]
+      .filter(Boolean)
+      .join(" · ");
     item.iconPath = vscode.ThemeIcon.File;
     item.resourceUri = vscode.Uri.file(file.path);
     item.contextValue = "file";
@@ -183,6 +198,29 @@ async function blameCurrentLine(repo: Repo) {
 
 export function activate(context: vscode.ExtensionContext) {
   const tree = new ReviewTree();
+  const comments = new ReviewComments(
+    async () => (await getRepo())?.store ?? null,
+    async () => {
+      const repo = await getRepo();
+      return (repo && (await repo.git.run(["config", "user.name"], { allowFailure: true }))?.trim()) || "me";
+    },
+    () => tree.refresh(),
+  );
+  context.subscriptions.push(
+    comments,
+    // Hidden; lets the integration tests see what the Comments UI is showing.
+    vscode.commands.registerCommand("codestudy._renderedThreads", (uri: string) => comments.renderedThreads(uri)),
+  );
+
+  // Reviews also change from outside (Claude via MCP, git fetch). Debounced, since one save touches several files.
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const refreshEverything = () => {
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      tree.refresh();
+      void comments.refreshAll();
+    }, 250);
+  };
   const withRepo = (fn: (repo: Repo) => Promise<unknown>) => async () => {
     const repo = await requireRepo();
     if (repo) await fn(repo);
@@ -191,7 +229,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, new RevisionContentProvider()),
     vscode.window.registerTreeDataProvider("codestudy.reviews", tree),
-    vscode.commands.registerCommand("codestudy.refresh", () => tree.refresh()),
+    vscode.commands.registerCommand("codestudy.refresh", refreshEverything),
     vscode.commands.registerCommand(
       "codestudy.createFromCommit",
       withRepo(async (repo) => {
@@ -228,11 +266,10 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("codestudy.blameLine", withRepo(blameCurrentLine)),
   );
 
-  // Reviews can change underneath us (MCP server, fetch): refresh when the review refs change.
   const watcher = vscode.workspace.createFileSystemWatcher("**/.git/refs/codestudy/**");
-  watcher.onDidCreate(() => tree.refresh());
-  watcher.onDidChange(() => tree.refresh());
-  watcher.onDidDelete(() => tree.refresh());
+  watcher.onDidCreate(refreshEverything);
+  watcher.onDidChange(refreshEverything);
+  watcher.onDidDelete(refreshEverything);
   context.subscriptions.push(watcher);
 }
 

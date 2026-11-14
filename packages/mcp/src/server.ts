@@ -1,12 +1,12 @@
-import { randomBytes } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   Git,
   ReviewStore,
+  addThread,
   blame,
-  contextHash,
   diffFile,
+  makeComment,
   fileAtRevision,
   reviewsByCommit,
   type Review,
@@ -155,34 +155,29 @@ export function createServer(repoPath: string): McpServer {
       const rev = revision ? await git.revParse(revision) : headOf(review);
       const content = await fileAtRevision(git, rev, path);
       if (content === null) return fail(`${path} does not exist at ${rev}`);
-      const end = endLine ?? startLine;
-      const lineCount = content.split(/\r?\n/).length;
-      if (end < startLine || end > lineCount) return fail(`Line range ${startLine}-${end} is outside the file (${lineCount} lines)`);
-
-      const threadId = "t-" + randomBytes(4).toString("hex");
-      await store.update(
-        reviewId,
-        (r) => {
-          r.threads.push({
-            id: threadId,
-            anchor: { path, revision: rev, startLine, endLine: end, contextHash: contextHash(content, startLine, end) },
-            severity,
-            resolved: false,
-            comments: [
-              {
-                id: "c-" + randomBytes(4).toString("hex"),
-                author,
-                authorKind: "ai",
-                body,
-                createdAt: new Date().toISOString(),
-                status: "suggested",
-              },
-            ],
-          });
-        },
-        `comment by ${author}`,
-      );
-      return text(`Added suggested comment ${threadId} on ${path}:${startLine}-${end}`);
+      let added: { id: string; start: number; end: number } | undefined;
+      try {
+        await store.update(
+          reviewId,
+          (r) => {
+            const t = addThread(r, {
+              path,
+              revision: rev,
+              fileContent: content,
+              startLine,
+              endLine,
+              severity,
+              comment: makeComment(author, "ai", body),
+            });
+            added = { id: t.id, start: t.anchor.startLine, end: t.anchor.endLine };
+          },
+          `comment by ${author}`,
+        );
+      } catch (e) {
+        if (e instanceof RangeError) return fail(e.message);
+        throw e;
+      }
+      return text(`Added suggested comment ${added!.id} on ${path}:${added!.start}-${added!.end}`);
     },
   );
 

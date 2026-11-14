@@ -8,36 +8,215 @@
   "engines": {
     "vscode": "^1.95.0"
   },
-  "categories": ["Other", "SCM Providers"],
+  "categories": [
+    "Other",
+    "SCM Providers"
+  ],
   "main": "./dist/extension.js",
-  "activationEvents": ["workspaceContains:.git"],
+  "activationEvents": [
+    "workspaceContains:.git"
+  ],
   "contributes": {
     "commands": [
-      { "command": "codestudy.createFromCommit", "title": "Create Review from Commit", "category": "CodeStudy" },
-      { "command": "codestudy.createFromRange", "title": "Create Review from Branch Range", "category": "CodeStudy" },
-      { "command": "codestudy.createFromFileHistory", "title": "Create Review from File History", "category": "CodeStudy" },
-      { "command": "codestudy.compareRevisions", "title": "Compare Revisions...", "category": "CodeStudy", "icon": "$(git-compare)" },
-      { "command": "codestudy.blameLine", "title": "Blame Current Line", "category": "CodeStudy" },
-      { "command": "codestudy.refresh", "title": "Refresh", "category": "CodeStudy", "icon": "$(refresh)" }
+      {
+        "command": "codestudy.createFromCommit",
+        "title": "Create Review from Commit",
+        "category": "CodeStudy"
+      },
+      {
+        "command": "codestudy.createFromRange",
+        "title": "Create Review from Branch Range",
+        "category": "CodeStudy"
+      },
+      {
+        "command": "codestudy.createFromFileHistory",
+        "title": "Create Review from File History",
+        "category": "CodeStudy"
+      },
+      {
+        "command": "codestudy.compareRevisions",
+        "title": "Compare Revisions...",
+        "category": "CodeStudy",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "codestudy.blameLine",
+        "title": "Blame Current Line",
+        "category": "CodeStudy"
+      },
+      {
+        "command": "codestudy.refresh",
+        "title": "Refresh",
+        "category": "CodeStudy",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "codestudy.comment.create",
+        "title": "Add Comment",
+        "category": "CodeStudy"
+      },
+      {
+        "command": "codestudy.comment.reply",
+        "title": "Reply",
+        "category": "CodeStudy"
+      },
+      {
+        "command": "codestudy.thread.resolve",
+        "title": "Resolve",
+        "category": "CodeStudy",
+        "icon": "$(check)"
+      },
+      {
+        "command": "codestudy.thread.reopen",
+        "title": "Reopen",
+        "category": "CodeStudy",
+        "icon": "$(issue-reopened)"
+      },
+      {
+        "command": "codestudy.thread.severity",
+        "title": "Change Type (Note / Question / Defect)",
+        "category": "CodeStudy",
+        "icon": "$(tag)"
+      },
+      {
+        "command": "codestudy.comment.accept",
+        "title": "Accept Suggestion",
+        "category": "CodeStudy",
+        "icon": "$(check)"
+      },
+      {
+        "command": "codestudy.comment.dismiss",
+        "title": "Dismiss Suggestion",
+        "category": "CodeStudy",
+        "icon": "$(close)"
+      }
     ],
-    "views": {
-      "scm": [{ "id": "codestudy.reviews", "name": "CodeStudy Reviews" }]
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "codestudy",
+          "title": "CodeStudy",
+          "icon": "media/codestudy.svg"
+        }
+      ]
     },
+    "views": {
+      "codestudy": [
+        {
+          "id": "codestudy.reviews",
+          "name": "Reviews"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "codestudy.reviews",
+        "contents": "No reviews in this repository yet.\n[Review a Branch](command:codestudy.createFromRange)\n[Review a Commit](command:codestudy.createFromCommit)\n[Review This File's History](command:codestudy.createFromFileHistory)\nReviews are stored in git, so they can be shared with push and fetch."
+      }
+    ],
     "menus": {
-      "view/title": [{ "command": "codestudy.refresh", "when": "view == codestudy.reviews", "group": "navigation" }],
-      "view/item/context": [
-        { "command": "codestudy.compareRevisions", "when": "view == codestudy.reviews && viewItem == file", "group": "inline" }
+      "view/title": [
+        {
+          "command": "codestudy.refresh",
+          "when": "view == codestudy.reviews",
+          "group": "navigation"
+        }
       ],
-      "commandPalette": [{ "command": "codestudy.compareRevisions", "when": "false" }]
+      "view/item/context": [
+        {
+          "command": "codestudy.compareRevisions",
+          "when": "view == codestudy.reviews && viewItem == file",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "codestudy.compareRevisions",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.comment.create",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.comment.reply",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.thread.resolve",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.thread.reopen",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.thread.severity",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.comment.accept",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.comment.dismiss",
+          "when": "false"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "codestudy.comment.create",
+          "group": "inline",
+          "when": "commentController == codestudy && commentThreadIsEmpty"
+        },
+        {
+          "command": "codestudy.comment.reply",
+          "group": "inline",
+          "when": "commentController == codestudy && !commentThreadIsEmpty"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "codestudy.thread.severity",
+          "group": "inline@1",
+          "when": "commentController == codestudy && !commentThreadIsEmpty"
+        },
+        {
+          "command": "codestudy.thread.resolve",
+          "group": "inline@2",
+          "when": "commentController == codestudy && commentThread == open"
+        },
+        {
+          "command": "codestudy.thread.reopen",
+          "group": "inline@2",
+          "when": "commentController == codestudy && commentThread == resolved"
+        }
+      ],
+      "comments/comment/title": [
+        {
+          "command": "codestudy.comment.accept",
+          "group": "inline@1",
+          "when": "commentController == codestudy && comment == suggested"
+        },
+        {
+          "command": "codestudy.comment.dismiss",
+          "group": "inline@2",
+          "when": "commentController == codestudy && comment == suggested"
+        }
+      ]
     }
   },
   "scripts": {
-    "build": "tsc -p . --noEmit && esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --sourcemap --outfile=dist/extension.js"
+    "build": "tsc -p . --noEmit && esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --sourcemap --outfile=dist/extension.js",
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --out codestudy.vsix",
+    "test:ext": "npm run build && node test/runTest.mjs"
   },
   "dependencies": {
     "@codestudy/core": "0.0.1"
   },
   "devDependencies": {
-    "@types/vscode": "~1.95.0"
+    "@types/vscode": "~1.95.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1"
   }
 }

@@ -4,3 +4,4 @@ export * from "./history.js";
 export * from "./store.js";
 export * from "./blame.js";
 export * from "./anchor.js";
+export * from "./threads.js";
