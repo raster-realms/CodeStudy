@@ -5,6 +5,7 @@ import {
   ReviewStore,
   addThread,
   blame,
+  commitDetails,
   diffFile,
   makeComment,
   fileAtRevision,
@@ -128,6 +129,38 @@ export function createServer(repoPath: string): McpServer {
       return json({
         commits,
         lines: lines.map((l) => ({ line: l.line, commit: l.commit.slice(0, 10), content: l.content })),
+      });
+    },
+  );
+
+  server.registerTool(
+    "get_commit",
+    {
+      description:
+        "One commit: author, date, full message, changed files and its diff (long diffs are cut), " +
+        "plus the CodeStudy reviews that covered it. Use with get_blame to explain why a line is the way it is.",
+      inputSchema: { revision: z.string().describe("Commit sha (short is fine), branch or tag") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ revision }) => {
+      const details = await commitDetails(git, revision);
+      const reviews = (await store.loadAll()).filter((r) => r.revisions.some((c) => c.sha === details.sha));
+      return json({
+        ...details,
+        reviews: reviews.map((r) => ({
+          id: r.id,
+          title: r.title,
+          summary: r.summary,
+          threads: r.threads
+            .filter((t) => t.comments.some((c) => c.status !== "dismissed"))
+            .map((t) => ({
+              path: t.anchor.path,
+              lines: `${t.anchor.startLine}-${t.anchor.endLine}`,
+              severity: t.severity,
+              resolved: t.resolved,
+              comments: t.comments.filter((c) => c.status !== "dismissed").map((c) => `${c.author}: ${c.body}`),
+            })),
+        })),
       });
     },
   );

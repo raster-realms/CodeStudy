@@ -80,6 +80,34 @@ export async function diffFile(git: Git, from: string | null, to: string, path: 
   return git.run(["diff", "-M", fromRev, to, "--", path]);
 }
 
+export interface CommitDetails extends Revision {
+  /** Full commit message. */
+  message: string;
+  files: ReviewFile[];
+  /** Unified diff of the commit, cut at maxPatchChars. */
+  patch: string;
+  patchTruncated: boolean;
+}
+
+/** One commit with its message and changes, for "why is this line like this?". */
+export async function commitDetails(git: Git, rev: string, maxPatchChars = 60_000): Promise<CommitDetails> {
+  const sha = await git.revParse(rev);
+  const [info] = parseLog(await git.run(["log", "-1", LOG_FORMAT, sha]));
+  const message = (await git.run(["log", "-1", "--format=%B", sha])).trim();
+  const files = parseNameStatus(
+    await git.run(["diff-tree", "--no-commit-id", "-r", "-M", "--name-status", "--root", sha]),
+  );
+  const fullPatch = await git.run(["show", "-M", "--format=", "--patch", sha]);
+  const patchTruncated = fullPatch.length > maxPatchChars;
+  return {
+    ...info,
+    message,
+    files,
+    patch: patchTruncated ? fullPatch.slice(0, maxPatchChars) : fullPatch,
+    patchTruncated,
+  };
+}
+
 async function emptyTree(git: Git): Promise<string> {
   return (await git.run(["hash-object", "-t", "tree", "--stdin"], { input: "" })).trim();
 }

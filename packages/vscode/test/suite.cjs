@@ -89,5 +89,59 @@ exports.run = async function run() {
   assert.equal((await stored()).find((t) => t.comments[0].body === "Nitpick").comments[0].status, "dismissed");
   console.log("ok - dismiss");
 
+  // 6. "Review with Claude" runs Claude Code (a stand-in here) with the bundled MCP server; its comment and
+  //    summary land in the review, and the answer panel shows the markdown result.
+  const fs = require("node:fs");
+  await vscode.workspace
+    .getConfiguration("codestudy")
+    .update("claudePath", process.env.CODESTUDY_FAKE_CLAUDE, vscode.ConfigurationTarget.Global);
+  const reviewObj = await store.load(reviewId);
+  await vscode.commands.executeCommand("codestudy.claude.review", { review: reviewObj });
+  let answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "done", `panel status: ${answer.statusText}\n${answer.markdown}`);
+  assert.match(answer.markdown, /## What changed/);
+  assert.deepEqual(answer.steps, [
+    `Reading review ${reviewId}`,
+    "Reading diff of car.ts",
+    "Commenting on car.ts:1",
+    "Writing the review summary",
+  ]);
+  const afterReview = await store.load(reviewId);
+  assert.match(afterReview.summary, /What changed/);
+  const fake = afterReview.threads.find((t) => t.comments[0].body === "Fake finding");
+  assert.ok(fake, "Claude's comment saved through the bundled MCP server");
+  assert.equal(fake.comments[0].status, "suggested");
+  assert.equal(fake.severity, "defect");
+  const log = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  for (const flag of ["-p", "--strict-mcp-config", "--no-session-persistence"]) assert.ok(log.args.includes(flag), flag);
+  assert.equal(log.args[log.args.indexOf("--allowedTools") + 1], "mcp__codestudy__*,Read,Grep,Glob");
+  assert.match(log.args[log.args.indexOf("--disallowedTools") + 1], /Bash/);
+  assert.match(log.prompt, new RegExp(`Review CodeStudy review ${reviewId}`));
+  console.log("ok - Review with Claude");
+
+  // 7. "Explain with Claude" on a selection in a diff document sends the code and where it comes from.
+  const editor = await vscode.window.showTextDocument(doc);
+  editor.selection = new vscode.Selection(0, 0, 2, 1);
+  await vscode.commands.executeCommand("codestudy.claude.explain");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "done", answer.statusText);
+  assert.match(answer.markdown, /Linear interpolation/);
+  const explainLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  assert.match(explainLog.prompt, /`car\.ts:1-3`/);
+  assert.match(explainLog.prompt, new RegExp(`at commit ${head.slice(0, 7)} \\(in review ${reviewId}\\)`));
+  assert.match(explainLog.prompt, /return 2;/);
+  console.log("ok - Explain with Claude");
+
+  // 8. A missing Claude Code shows the install help instead of failing silently.
+  await vscode.workspace
+    .getConfiguration("codestudy")
+    .update("claudePath", "C:\\nowhere\\claude.exe", vscode.ConfigurationTarget.Global);
+  await vscode.window.showTextDocument(doc); // the previous answer panel took focus
+  await vscode.commands.executeCommand("codestudy.claude.explain");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "error");
+  assert.match(answer.markdown, /Claude Code not found/);
+  console.log("ok - missing Claude Code is explained");
+
   console.log("all extension tests passed");
 };

@@ -10,6 +10,7 @@ import {
   type Review,
   type ReviewFile,
 } from "@codestudy/core";
+import { registerClaudeCommands } from "./claude/commands.js";
 import { ReviewComments } from "./comments.js";
 import { SCHEME, parseRevisionUri, revisionUri } from "./uris.js";
 
@@ -221,6 +222,8 @@ export function activate(context: vscode.ExtensionContext) {
       void comments.refreshAll();
     }, 250);
   };
+
+  registerClaudeCommands(context, { getRepo, onReviewsChanged: refreshEverything });
   const withRepo = (fn: (repo: Repo) => Promise<unknown>) => async () => {
     const repo = await requireRepo();
     if (repo) await fn(repo);

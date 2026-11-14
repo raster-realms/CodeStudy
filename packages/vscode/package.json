@@ -89,6 +89,30 @@
         "title": "Dismiss Suggestion",
         "category": "CodeStudy",
         "icon": "$(close)"
+      },
+      {
+        "command": "codestudy.claude.review",
+        "title": "Review with Claude",
+        "category": "CodeStudy",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "codestudy.claude.ask",
+        "title": "Ask Claude about This Review",
+        "category": "CodeStudy",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "codestudy.claude.explain",
+        "title": "Explain with Claude",
+        "category": "CodeStudy",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "codestudy.claude.whyLine",
+        "title": "Why Is This Line Like This?",
+        "category": "CodeStudy",
+        "icon": "$(history)"
       }
     ],
     "viewsContainers": {
@@ -127,6 +151,21 @@
           "command": "codestudy.compareRevisions",
           "when": "view == codestudy.reviews && viewItem == file",
           "group": "inline"
+        },
+        {
+          "command": "codestudy.claude.review",
+          "when": "view == codestudy.reviews && viewItem == review",
+          "group": "inline@1"
+        },
+        {
+          "command": "codestudy.claude.review",
+          "when": "view == codestudy.reviews && viewItem == review",
+          "group": "1_claude@1"
+        },
+        {
+          "command": "codestudy.claude.ask",
+          "when": "view == codestudy.reviews && viewItem == review",
+          "group": "1_claude@2"
         }
       ],
       "commandPalette": [
@@ -203,20 +242,53 @@
           "group": "inline@2",
           "when": "commentController == codestudy && comment == suggested"
         }
+      ],
+      "editor/context": [
+        {
+          "command": "codestudy.claude.explain",
+          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "group": "codestudy@1"
+        },
+        {
+          "command": "codestudy.claude.whyLine",
+          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "group": "codestudy@2"
+        }
       ]
+    },
+    "configuration": {
+      "title": "CodeStudy",
+      "properties": {
+        "codestudy.claudePath": {
+          "type": "string",
+          "default": "claude",
+          "markdownDescription": "The Claude Code executable that CodeStudy runs for **Review with Claude**, **Explain**, **Why is this line like this?** and **Ask**. Use a full path if `claude` is not on your PATH."
+        },
+        "codestudy.claudeModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Model for CodeStudy runs (passed to Claude Code as `--model`). Leave empty to use the Claude Code default."
+        }
+      }
     }
   },
   "scripts": {
-    "build": "tsc -p . --noEmit && esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --sourcemap --outfile=dist/extension.js",
+    "build": "tsc -p . --noEmit && node build.mjs",
     "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --out codestudy.vsix",
-    "test:ext": "npm run build && node test/runTest.mjs"
+    "test:ext": "npm run build && node test/runTest.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@codestudy/core": "0.0.1"
+    "@codestudy/core": "0.0.1",
+    "@vscode/markdown-it-katex": "^1.1.2",
+    "katex": "^0.19.1",
+    "markdown-it": "^15.0.3"
   },
   "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
     "@types/vscode": "~1.95.0",
     "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "^4.1.1"
+    "@vscode/vsce": "^4.1.1",
+    "vitest": "^2.1.9"
   }
 }

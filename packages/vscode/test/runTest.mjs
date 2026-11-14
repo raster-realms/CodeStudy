@@ -39,7 +39,13 @@ try {
     extensionDevelopmentPath: resolve(here, ".."),
     extensionTestsPath: resolve(here, "suite.cjs"),
     launchArgs: [repo, "--disable-extensions", "--user-data-dir", userData, "--skip-welcome", "--skip-release-notes"],
-    extensionTestsEnv: { CODESTUDY_TEST_REVIEW: review.id, CODESTUDY_TEST_HEAD: head, CODESTUDY_TEST_REPO: repo },
+    extensionTestsEnv: {
+      CODESTUDY_TEST_REVIEW: review.id,
+      CODESTUDY_TEST_HEAD: head,
+      CODESTUDY_TEST_REPO: repo,
+      CODESTUDY_FAKE_CLAUDE: resolve(here, "fake-claude.cmd"),
+      CODESTUDY_FAKE_LOG: join(userData, "fake-claude-log.json"),
+    },
   });
 } catch (e) {
   failed = true;

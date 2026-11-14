@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "build": "npm run build -w @codestudy/core && npm run build -w @codestudy/mcp && npm run build -w codestudy",
-    "test": "npm test -w @codestudy/core -w @codestudy/mcp",
+    "test": "npm test -w @codestudy/core -w @codestudy/mcp -w codestudy",
     "typecheck": "tsc -b packages/core packages/mcp && tsc -p packages/vscode --noEmit"
   },
   "devDependencies": {

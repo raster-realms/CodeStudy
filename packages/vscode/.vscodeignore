@@ -3,3 +3,4 @@ tsconfig.json
 **/*.map
 *.vsix
 test/**
+build.mjs
