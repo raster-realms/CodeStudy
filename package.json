@@ -1,0 +1,22 @@
+{
+  "name": "codestudy-monorepo",
+  "private": true,
+  "version": "0.0.0",
+  "description": "CodeStudy: Crucible-style code review with AI understanding on top.",
+  "workspaces": [
+    "packages/core",
+    "packages/mcp",
+    "packages/vscode"
+  ],
+  "scripts": {
+    "build": "npm run build -w @codestudy/core && npm run build -w @codestudy/mcp && npm run build -w codestudy",
+    "test": "npm test -w @codestudy/core -w @codestudy/mcp",
+    "typecheck": "tsc -b packages/core packages/mcp && tsc -p packages/vscode --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

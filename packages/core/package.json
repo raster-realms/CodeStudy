@@ -1,0 +1,19 @@
+{
+  "name": "@codestudy/core",
+  "version": "0.0.1",
+  "description": "Review engine: data model, git-native storage, diffs and blame.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "license": "MIT"
+}

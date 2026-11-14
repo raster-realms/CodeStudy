@@ -1,0 +1,21 @@
+{
+  "name": "@codestudy/mcp",
+  "version": "0.0.1",
+  "description": "MCP server that lets Claude (or any MCP client) read and comment on CodeStudy reviews.",
+  "type": "module",
+  "bin": {
+    "codestudy-mcp": "dist/cli.js"
+  },
+  "main": "dist/server.js",
+  "types": "dist/server.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codestudy/core": "0.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "license": "MIT"
+}

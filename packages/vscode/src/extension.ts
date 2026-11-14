@@ -1,0 +1,239 @@
+import * as vscode from "vscode";
+import { Git, ReviewStore, blame, fileAtRevision, reviewsByCommit, type Review, type ReviewFile } from "@codestudy/core";
+
+const SCHEME = "codestudy";
+
+/** Repository context, resolved once from the first workspace folder. */
+interface Repo {
+  root: string;
+  git: Git;
+  store: ReviewStore;
+}
+
+let repoPromise: Promise<Repo | null> | undefined;
+
+function getRepo(): Promise<Repo | null> {
+  repoPromise ??= (async () => {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) return null;
+    try {
+      const root = await new Git(folder.uri.fsPath).toplevel();
+      const git = new Git(root);
+      return { root, git, store: new ReviewStore(git) };
+    } catch {
+      return null;
+    }
+  })();
+  return repoPromise;
+}
+
+async function requireRepo(): Promise<Repo | undefined> {
+  const repo = await getRepo();
+  if (!repo) vscode.window.showErrorMessage("CodeStudy: open a folder inside a git repository first.");
+  return repo ?? undefined;
+}
+
+// ---- Files at a revision, served as read-only virtual documents: codestudy:/path?rev ----
+
+function revisionUri(path: string, revision: string | null): vscode.Uri {
+  return vscode.Uri.from({ scheme: SCHEME, path: "/" + path, query: revision ?? "empty" });
+}
+
+class RevisionContentProvider implements vscode.TextDocumentContentProvider {
+  async provideTextDocumentContent(uri: vscode.Uri): Promise<string> {
+    const repo = await getRepo();
+    if (!repo || uri.query === "empty") return "";
+    return (await fileAtRevision(repo.git, uri.query, uri.path.slice(1))) ?? "";
+  }
+}
+
+const short = (sha: string | null) => (sha ? sha.slice(0, 7) : "empty");
+
+async function openDiff(file: ReviewFile, from: string | null, to: string, review: Review) {
+  const left = revisionUri(file.oldPath ?? file.path, file.status === "A" && from === review.base ? null : from);
+  const right = revisionUri(file.path, file.status === "D" ? null : to);
+  await vscode.commands.executeCommand("vscode.diff", left, right, `${file.path} (${short(from)} ↔ ${short(to)})`);
+}
+
+// ---- Tree view: reviews -> files ----
+
+type Node = { kind: "review"; review: Review } | { kind: "file"; review: Review; file: ReviewFile };
+
+class ReviewTree implements vscode.TreeDataProvider<Node> {
+  private changed = new vscode.EventEmitter<void>();
+  readonly onDidChangeTreeData = this.changed.event;
+
+  refresh() {
+    this.changed.fire();
+  }
+
+  getTreeItem(node: Node): vscode.TreeItem {
+    if (node.kind === "review") {
+      const r = node.review;
+      const item = new vscode.TreeItem(r.title, vscode.TreeItemCollapsibleState.Collapsed);
+      item.description = `${r.id} · ${r.state} · ${r.revisions.length} commit(s)`;
+      item.tooltip = new vscode.MarkdownString(
+        `**${r.title}** (${r.id})\n\n${r.revisions.map((c) => `- \`${short(c.sha)}\` ${c.subject} — ${c.author}`).join("\n")}` +
+          (r.summary ? `\n\n---\n${r.summary}` : ""),
+      );
+      item.iconPath = new vscode.ThemeIcon("checklist");
+      item.contextValue = "review";
+      return item;
+    }
+    const { file, review } = node;
+    const item = new vscode.TreeItem(file.path, vscode.TreeItemCollapsibleState.None);
+    const threads = review.threads.filter((t) => t.anchor.path === file.path).length;
+    item.description = [file.status, threads ? `${threads} comment(s)` : ""].filter(Boolean).join(" · ");
+    item.iconPath = vscode.ThemeIcon.File;
+    item.resourceUri = vscode.Uri.file(file.path);
+    item.contextValue = "file";
+    item.command = {
+      command: "codestudy.openFileDiff",
+      title: "Open diff",
+      arguments: [node],
+    };
+    return item;
+  }
+
+  async getChildren(node?: Node): Promise<Node[]> {
+    const repo = await getRepo();
+    if (!repo) return [];
+    if (!node) {
+      const reviews = await repo.store.loadAll();
+      reviews.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      return reviews.map((review) => ({ kind: "review", review }));
+    }
+    if (node.kind === "review") return node.review.files.map((file) => ({ kind: "file", review: node.review, file }));
+    return [];
+  }
+}
+
+// ---- Commands ----
+
+async function pickCommit(repo: Repo, placeHolder: string): Promise<string | undefined> {
+  const out = await repo.git.run(["log", "-50", "--format=%H%x1f%h%x1f%s%x1f%an%x1f%ar"]);
+  const items = out
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => {
+      const [sha, h, subject, author, when] = l.split("\x1f");
+      return { label: subject, description: `${h} · ${author} · ${when}`, sha };
+    });
+  return (await vscode.window.showQuickPick(items, { placeHolder, matchOnDescription: true }))?.sha;
+}
+
+async function pickBranch(repo: Repo, placeHolder: string): Promise<string | undefined> {
+  const out = await repo.git.run(["for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes"]);
+  const branches = out.trim().split("\n").filter(Boolean);
+  return vscode.window.showQuickPick(branches, { placeHolder });
+}
+
+async function createReview(repo: Repo, tree: ReviewTree, target: Review["target"], defaultTitle: string) {
+  const title = await vscode.window.showInputBox({ prompt: "Review title", value: defaultTitle });
+  if (!title) return;
+  const author = (await repo.git.run(["config", "user.name"], { allowFailure: true }))?.trim() || "me";
+  try {
+    const review = await repo.store.create({ title, author, target });
+    tree.refresh();
+    vscode.window.showInformationMessage(
+      `CodeStudy: created ${review.id} with ${review.revisions.length} commit(s) and ${review.files.length} file(s).`,
+    );
+  } catch (e) {
+    vscode.window.showErrorMessage(`CodeStudy: ${(e as Error).message}`);
+  }
+}
+
+/** The revision slider: pick any two points (base or a commit in the review) and diff the file between them. */
+async function compareRevisions(node: Node) {
+  if (node.kind !== "file") return;
+  const { review, file } = node;
+  const points: { label: string; description: string; sha: string | null }[] = [
+    { label: "Base", description: short(review.base), sha: review.base },
+    ...review.revisions.map((r, i) => ({ label: `${i + 1}. ${r.subject}`, description: `${short(r.sha)} · ${r.author}`, sha: r.sha })),
+  ];
+  const from = await vscode.window.showQuickPick(points, { placeHolder: `${file.path}: compare FROM` });
+  if (!from) return;
+  const later = points.slice(points.indexOf(from) + 1);
+  if (later.length === 0) return;
+  const to = await vscode.window.showQuickPick(later, { placeHolder: `${file.path}: compare TO` });
+  if (!to || !to.sha) return;
+  await openDiff(file, from.sha, to.sha, review);
+}
+
+async function blameCurrentLine(repo: Repo) {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.uri.scheme !== "file") {
+    vscode.window.showInformationMessage("CodeStudy: open a file from the repository to blame a line.");
+    return;
+  }
+  const rel = vscode.workspace.asRelativePath(editor.document.uri, false).replace(/\\/g, "/");
+  const line = editor.selection.active.line + 1;
+  try {
+    const [b] = await blame(repo.git, "HEAD", rel, { start: line, end: line });
+    const reviews = reviewsByCommit(await repo.store.loadAll()).get(b.commit) ?? [];
+    const reviewed = reviews.length ? `reviewed in ${reviews.join(", ")}` : "not reviewed in CodeStudy";
+    vscode.window.showInformationMessage(
+      `Line ${line}: ${short(b.commit)} by ${b.author} on ${b.authorTime.slice(0, 10)} — "${b.summary}" (${reviewed})`,
+    );
+  } catch (e) {
+    vscode.window.showErrorMessage(`CodeStudy: ${(e as Error).message}`);
+  }
+}
+
+export function activate(context: vscode.ExtensionContext) {
+  const tree = new ReviewTree();
+  const withRepo = (fn: (repo: Repo) => Promise<unknown>) => async () => {
+    const repo = await requireRepo();
+    if (repo) await fn(repo);
+  };
+
+  context.subscriptions.push(
+    vscode.workspace.registerTextDocumentContentProvider(SCHEME, new RevisionContentProvider()),
+    vscode.window.registerTreeDataProvider("codestudy.reviews", tree),
+    vscode.commands.registerCommand("codestudy.refresh", () => tree.refresh()),
+    vscode.commands.registerCommand(
+      "codestudy.createFromCommit",
+      withRepo(async (repo) => {
+        const sha = await pickCommit(repo, "Commit to review");
+        if (sha) await createReview(repo, tree, { kind: "commit", commit: sha }, `Review of ${short(sha)}`);
+      }),
+    ),
+    vscode.commands.registerCommand(
+      "codestudy.createFromRange",
+      withRepo(async (repo) => {
+        const base = await pickBranch(repo, "Base branch (e.g. main)");
+        if (!base) return;
+        const head = await pickBranch(repo, "Branch with the changes");
+        if (head) await createReview(repo, tree, { kind: "range", base, head }, `${head} → ${base}`);
+      }),
+    ),
+    vscode.commands.registerCommand(
+      "codestudy.createFromFileHistory",
+      withRepo(async (repo) => {
+        const doc = vscode.window.activeTextEditor?.document;
+        if (!doc || doc.uri.scheme !== "file") {
+          vscode.window.showInformationMessage("CodeStudy: open the file whose history you want to review.");
+          return;
+        }
+        const path = vscode.workspace.asRelativePath(doc.uri, false).replace(/\\/g, "/");
+        await createReview(repo, tree, { kind: "fileHistory", path }, `History of ${path}`);
+      }),
+    ),
+    vscode.commands.registerCommand("codestudy.openFileDiff", async (node: Node) => {
+      if (node.kind !== "file") return;
+      await openDiff(node.file, node.review.base, node.review.revisions[node.review.revisions.length - 1].sha, node.review);
+    }),
+    vscode.commands.registerCommand("codestudy.compareRevisions", compareRevisions),
+    vscode.commands.registerCommand("codestudy.blameLine", withRepo(blameCurrentLine)),
+  );
+
+  // Reviews can change underneath us (MCP server, fetch): refresh when the review refs change.
+  const watcher = vscode.workspace.createFileSystemWatcher("**/.git/refs/codestudy/**");
+  watcher.onDidCreate(() => tree.refresh());
+  watcher.onDidChange(() => tree.refresh());
+  watcher.onDidDelete(() => tree.refresh());
+  context.subscriptions.push(watcher);
+}
+
+export function deactivate() {}
