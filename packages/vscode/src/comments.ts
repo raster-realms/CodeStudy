@@ -15,7 +15,14 @@ import {
 } from "@codestudy/core";
 import { SCHEME, parseRevisionUri } from "./uris.js";
 
-const SEVERITY_LABEL: Record<Severity, string> = { note: "Note", question: "Question", defect: "Defect" };
+const SEVERITY_LABEL: Record<Severity, string> = { note: "📝 Note", question: "❓ Question", defect: "🐞 Defect" };
+
+/** Avatars for comment authors, set once on activation. */
+const avatars: { ai?: vscode.Uri; human?: vscode.Uri } = {};
+export function setAvatars(extensionUri: vscode.Uri) {
+  avatars.ai = vscode.Uri.joinPath(extensionUri, "media", "ai.svg");
+  avatars.human = vscode.Uri.joinPath(extensionUri, "media", "human.svg");
+}
 
 /** A VS Code comment that remembers which stored comment it shows. */
 class ReviewComment implements vscode.Comment {
@@ -33,10 +40,10 @@ class ReviewComment implements vscode.Comment {
     readonly threadId: string,
   ) {
     this.body = new vscode.MarkdownString(c.body);
-    this.author = { name: c.author };
+    this.author = { name: c.author, iconPath: c.authorKind === "ai" ? avatars.ai : avatars.human };
     this.timestamp = new Date(c.createdAt);
     this.contextValue = c.status; // "active" | "suggested"
-    if (c.authorKind === "ai") this.label = c.status === "suggested" ? "AI suggestion" : "AI";
+    if (c.authorKind === "ai") this.label = c.status === "suggested" ? "✨ AI suggestion" : "✨ AI";
     this.commentId = c.id;
   }
 }
@@ -124,7 +131,7 @@ export class ReviewComments implements vscode.Disposable {
     const range = new vscode.Range(start, 0, end, doc.lineAt(end).range.end.character);
     const comments = visibleComments(t).map((c) => new ReviewComment(c, reviewId, t.id));
     const thread = this.controller.createCommentThread(doc.uri, range, comments);
-    thread.label = SEVERITY_LABEL[t.severity] + (t.resolved ? " · resolved" : "");
+    thread.label = SEVERITY_LABEL[t.severity] + (t.resolved ? " · ✅ resolved" : "");
     thread.contextValue = t.resolved ? "resolved" : "open";
     thread.state = t.resolved ? vscode.CommentThreadState.Resolved : vscode.CommentThreadState.Unresolved;
     thread.collapsibleState = t.resolved

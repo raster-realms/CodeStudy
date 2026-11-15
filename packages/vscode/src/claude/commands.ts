@@ -3,7 +3,20 @@ import { relative } from "node:path";
 import type { Review, ReviewStore } from "@codestudy/core";
 import { parseRevisionUri } from "../uris.js";
 import { AnswerPanel } from "./panel.js";
-import { SYSTEM_PROMPT, askPrompt, explainPrompt, reviewPrompt, whyLinePrompt } from "./prompts.js";
+import { enclosingBlock, highlight } from "./scope.js";
+import {
+  EXPLAIN_SECTIONS,
+  LARGE_REVIEW_FILES,
+  SYSTEM_PROMPT,
+  askPrompt,
+  explainPrompt,
+  explainSectionPrompt,
+  type CodeSelection,
+  type ExplainScope,
+  reviewFilePrompt,
+  reviewPrompt,
+  whyLinePrompt,
+} from "./prompts.js";
 import { ClaudeNotFoundError, runClaude } from "./runner.js";
 import { describeTool } from "./stream.js";
 
@@ -19,9 +32,21 @@ export function registerClaudeCommands(context: vscode.ExtensionContext, deps: C
   const mcpScript = vscode.Uri.joinPath(context.extensionUri, "dist", "mcp.mjs").fsPath;
   let lastPanel: AnswerPanel | undefined;
   // Hidden; lets the integration tests read the latest answer panel.
-  context.subscriptions.push(vscode.commands.registerCommand("codestudy._lastAnswer", () => lastPanel?.snapshot()));
+  context.subscriptions.push(
+    vscode.commands.registerCommand("codestudy._lastAnswer", () => lastPanel?.snapshot()),
+    // Hidden; clicks a section button in the latest panel (for the tests). Resolves when that run finishes.
+    vscode.commands.registerCommand("codestudy._answerAction", (id: string) => lastPanel?.onAction(id)),
+  );
 
-  async function run(title: string, prompt: string, opts: { changesReviews?: boolean } = {}) {
+  /**
+   * Runs Claude Code and shows the answer in a new panel, or, with opts.panel, adds it below that panel's answer.
+   * Returns the panel and whether Claude finished.
+   */
+  async function run(
+    title: string,
+    prompt: string,
+    opts: { changesReviews?: boolean; panel?: AnswerPanel } = {},
+  ): Promise<{ panel: AnswerPanel; ok: boolean } | undefined> {
     const repo = await deps.getRepo();
     if (!repo) {
       vscode.window.showErrorMessage("CodeStudy: open a folder inside a git repository first.");
@@ -32,8 +57,16 @@ export function registerClaudeCommands(context: vscode.ExtensionContext, deps: C
     const model = config.get<string>("claudeModel")?.trim() || undefined;
 
     const abort = new AbortController();
-    const panel = new AnswerPanel(context.extensionUri, title, () => abort.abort(), (target) => openCitation(repo.root, target));
+    const panel = opts.panel ?? new AnswerPanel(context.extensionUri, title, (target) => openCitation(repo.root, target));
+    panel.onStop = () => abort.abort();
+    const show = (markdown: string) => (opts.panel ? panel.appendMarkdown(markdown) : panel.setMarkdown(markdown));
+    if (opts.panel) {
+      panel.addStep(`— ${title} —`);
+      panel.setStatus("running", "Claude is working…");
+      panel.reveal();
+    }
     lastPanel = panel;
+    let ok = false;
     const started = Date.now();
     let gotResult = false;
     let lastText = "";
@@ -67,10 +100,11 @@ export function registerClaudeCommands(context: vscode.ExtensionContext, deps: C
               const secs = Math.round((e.durationMs ?? Date.now() - started) / 1000);
               const text = e.text || lastText;
               if (!e.ok && /not logged in|\/login/i.test(text)) {
-                panel.setMarkdown(notLoggedInHelp(exe));
+                show(notLoggedInHelp(exe));
                 panel.setStatus("error", "Claude Code is not signed in");
               } else {
-                panel.setMarkdown(text);
+                show(text);
+                ok = e.ok;
                 panel.setStatus(e.ok ? "done" : "error", e.ok ? `Done in ${secs}s` : "Claude stopped with an error");
               }
               break;
@@ -80,12 +114,12 @@ export function registerClaudeCommands(context: vscode.ExtensionContext, deps: C
       });
       if (abort.signal.aborted) panel.setStatus("stopped", "Stopped");
       else if (!gotResult) {
-        panel.setMarkdown("```\n" + (stderr.trim() || `Claude exited with code ${exitCode}`) + "\n```");
+        show("```\n" + (stderr.trim() || `Claude exited with code ${exitCode}`) + "\n```");
         panel.setStatus("error", "Claude Code did not finish");
       }
     } catch (e) {
       if (e instanceof ClaudeNotFoundError) {
-        panel.setMarkdown(notFoundHelp(exe));
+        show(notFoundHelp(exe));
         panel.setStatus("error", "Claude Code not found");
         // Not awaited: the command finishes now, and the button still works whenever it's clicked.
         void vscode.window
@@ -94,12 +128,94 @@ export function registerClaudeCommands(context: vscode.ExtensionContext, deps: C
             if (pick) void vscode.commands.executeCommand("workbench.action.openSettings", "codestudy.claudePath");
           });
       } else {
-        panel.setMarkdown("```\n" + String((e as Error).message ?? e) + "\n```");
+        show("```\n" + String((e as Error).message ?? e) + "\n```");
         panel.setStatus("error", "Failed to start Claude Code");
       }
     } finally {
       if (opts.changesReviews) deps.onReviewsChanged();
     }
+    return { panel, ok: ok && !abort.signal.aborted };
+  }
+
+  /** Works out what to explain, highlights it, and asks for one paragraph; the panel then offers the sections. */
+  async function explain(want: "auto" | ExplainScope) {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) return;
+    const src = await editorSource(editor);
+    if (!src) {
+      vscode.window.showInformationMessage("CodeStudy: open a file from the repository first.");
+      return;
+    }
+    const doc = editor.document;
+    const sel = editor.selection;
+    const lineRange = (line: number) => new vscode.Range(line, 0, line, doc.lineAt(line).text.length);
+
+    let scope: ExplainScope;
+    let range: vscode.Range;
+    let name: string | undefined;
+    // A selection ending at column 0 of the next line (whole-line selections) ends on the line before.
+    const lastLine = sel.end.character === 0 && sel.end.line > sel.start.line ? sel.end.line - 1 : sel.end.line;
+    if ((want === "auto" || want === "selection") && !sel.isEmpty) {
+      scope = sel.start.line === lastLine ? "line" : "selection";
+      range = new vscode.Range(sel.start.line, 0, lastLine, doc.lineAt(lastLine).text.length);
+    } else if (want === "line") {
+      scope = "line";
+      range = lineRange(sel.active.line);
+    } else {
+      const order: ("method" | "class")[] = want === "class" ? ["class"] : want === "method" ? ["method"] : ["method", "class"];
+      let block;
+      for (const kind of order) {
+        block = await enclosingBlock(doc, sel.active, kind);
+        if (block) {
+          scope = kind;
+          break;
+        }
+      }
+      if (!block) {
+        if (want !== "auto") {
+          vscode.window.showInformationMessage(`CodeStudy: the cursor isn't inside a ${want}. Select the code instead.`);
+          return;
+        }
+        scope = "line";
+        range = lineRange(sel.active.line);
+      } else {
+        range = block.range;
+        name = block.name;
+      }
+    }
+    highlight(editor, range!);
+    const s: CodeSelection = {
+      path: src.path,
+      startLine: range!.start.line + 1,
+      endLine: range!.end.line + 1,
+      code: doc.getText(range!),
+      where: src.where,
+      scope: scope!,
+      name,
+    };
+    const label = name ?? doc.lineAt(range!.start.line).text.trim().slice(0, 40);
+    const first = await run(`Explain: ${label}`, explainPrompt(s));
+    if (!first?.ok || s.scope === "line") return;
+
+    const { panel } = first;
+    let remaining = [...EXPLAIN_SECTIONS];
+    panel.setActions(remaining);
+    panel.onAction = async (id) => {
+      const section = remaining.find((x) => x.id === id);
+      if (!section) return;
+      remaining = remaining.filter((x) => x.id !== id);
+      panel.setActions(remaining);
+      const res = await run(section.label, explainSectionPrompt(s, id), { panel });
+      // Failed or stopped: offer the button again.
+      if (!res?.ok && !remaining.includes(section)) {
+        remaining = EXPLAIN_SECTIONS.filter((x) => x === section || remaining.includes(x));
+        panel.setActions(remaining);
+      }
+    };
+  }
+
+  async function reviewFile(review: Review, path: string) {
+    await run(`Claude review: ${path.split("/").pop()}`, reviewFilePrompt(review.id, path), { changesReviews: true });
   }
 
   async function pickReview(node?: { review?: Review }): Promise<Review | undefined> {
@@ -136,8 +252,54 @@ export function registerClaudeCommands(context: vscode.ExtensionContext, deps: C
   context.subscriptions.push(
     vscode.commands.registerCommand("codestudy.claude.review", async (node?: { review?: Review }) => {
       const review = await pickReview(node);
-      if (review) await run(`Claude review: ${review.title}`, reviewPrompt(review.id), { changesReviews: true });
+      if (!review) return;
+      const files = review.files.length;
+      if (files > LARGE_REVIEW_FILES) {
+        const pick = await vscode.window.showWarningMessage(
+          `"${review.title}" changes ${files} files, too many for Claude to read in one go.`,
+          {
+            modal: true,
+            detail:
+              "Claude can pick the 15–25 files where bugs are most likely and review those, " +
+              "or you can choose one file to review in depth.",
+          },
+          "Review the Most Important Files",
+          "Choose One File...",
+        );
+        if (pick === "Choose One File...") {
+          const file = await vscode.window.showQuickPick(
+            review.files.map((f) => ({ label: f.path, description: f.status })),
+            { placeHolder: "Which file should Claude review?", matchOnDescription: true },
+          );
+          if (file) await reviewFile(review, file.label);
+          return;
+        }
+        if (!pick) return;
+      }
+      await run(`Claude review: ${review.title}`, reviewPrompt(review.id, files), { changesReviews: true });
     }),
+
+    // From a file row in the sidebar ({review, file}), the review diff's title bar (a Uri), or the active editor.
+    vscode.commands.registerCommand(
+      "codestudy.claude.reviewFile",
+      async (arg?: { review?: Review; file?: { path: string } } | vscode.Uri) => {
+        if (arg && !(arg instanceof vscode.Uri) && arg.review && arg.file) {
+          await reviewFile(arg.review, arg.file.path);
+          return;
+        }
+        const uri = arg instanceof vscode.Uri ? arg : vscode.window.activeTextEditor?.document.uri;
+        const ref = uri && parseRevisionUri(uri);
+        const repo = await deps.getRepo();
+        const review = ref?.reviewId && repo ? await repo.store.load(ref.reviewId) : null;
+        if (!ref || !review) {
+          vscode.window.showInformationMessage(
+            "CodeStudy: open a file's diff from a review in the CodeStudy sidebar, then review it with Claude.",
+          );
+          return;
+        }
+        await reviewFile(review, ref.path);
+      },
+    ),
 
     vscode.commands.registerCommand("codestudy.claude.ask", async (node?: { review?: Review }) => {
       const review = await pickReview(node);
@@ -146,22 +308,12 @@ export function registerClaudeCommands(context: vscode.ExtensionContext, deps: C
       if (question) await run(`Claude: ${question.slice(0, 40)}`, askPrompt(review.id, question));
     }),
 
-    vscode.commands.registerCommand("codestudy.claude.explain", async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor) return;
-      const src = await editorSource(editor);
-      if (!src) {
-        vscode.window.showInformationMessage("CodeStudy: open a file from the repository first.");
-        return;
-      }
-      let sel = editor.selection;
-      if (sel.isEmpty) sel = new vscode.Selection(sel.active.line, 0, sel.active.line, editor.document.lineAt(sel.active.line).text.length);
-      const code = editor.document.getText(sel);
-      const startLine = sel.start.line + 1;
-      const endLine = sel.end.character === 0 && sel.end.line > sel.start.line ? sel.end.line : sel.end.line + 1;
-      const name = code.trim().split("\n")[0].slice(0, 40);
-      await run(`Explain: ${name}`, explainPrompt({ path: src.path, startLine, endLine, code, where: src.where }));
-    }),
+    // Selection → that code (one line → a line explanation). No selection → the method around the cursor, else the
+    // class, else the line.
+    vscode.commands.registerCommand("codestudy.claude.explain", () => explain("auto")),
+    vscode.commands.registerCommand("codestudy.claude.explainLine", () => explain("line")),
+    vscode.commands.registerCommand("codestudy.claude.explainMethod", () => explain("method")),
+    vscode.commands.registerCommand("codestudy.claude.explainClass", () => explain("class")),
 
     vscode.commands.registerCommand("codestudy.claude.whyLine", async () => {
       const editor = vscode.window.activeTextEditor;

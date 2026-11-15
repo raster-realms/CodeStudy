@@ -33,4 +33,8 @@ const katexDist = join(dirname(require.resolve("katex/package.json")), "dist");
 mkdirSync("dist/katex", { recursive: true });
 cpSync(join(katexDist, "katex.min.css"), "dist/katex/katex.min.css");
 cpSync(join(katexDist, "fonts"), "dist/katex/fonts", { recursive: true });
-console.log("built dist/extension.js, dist/mcp.mjs, dist/katex");
+// Mermaid draws the UML diagrams in the answer panel.
+const mermaidDist = join(dirname(require.resolve("mermaid/package.json")), "dist");
+mkdirSync("dist/mermaid", { recursive: true });
+cpSync(join(mermaidDist, "mermaid.min.js"), "dist/mermaid/mermaid.min.js");
+console.log("built dist/extension.js, dist/mcp.mjs, dist/katex, dist/mermaid");

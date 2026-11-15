@@ -43,8 +43,8 @@ exports.run = async function run() {
   await settle("both AI threads to render", (ts) => ts.length === 2);
   const magic = await byBody("Magic number?");
   assert.equal(magic.range.start.line, 1, "anchored on line 2");
-  assert.equal(magic.label, "Note");
-  assert.equal(magic.comments[0].label, "AI suggestion");
+  assert.equal(magic.label, "📝 Note");
+  assert.equal(magic.comments[0].label, "✨ AI suggestion");
   assert.equal(magic.comments[0].contextValue, "suggested", "accept/dismiss buttons show for suggestions");
   console.log("ok - AI suggestions rendered in the diff document");
 
@@ -74,8 +74,8 @@ exports.run = async function run() {
     const t = await byBody("Magic number?");
     return t && t.contextValue === "resolved" && t.comments.length === 2 ? t : null;
   }, "the resolved thread to re-render");
-  assert.equal(resolved.label, "Note · resolved");
-  assert.equal(resolved.comments[0].label, "AI");
+  assert.equal(resolved.label, "📝 Note · ✅ resolved");
+  assert.equal(resolved.comments[0].label, "✨ AI");
   console.log("ok - accept, reply and resolve saved and re-rendered");
 
   // 4. Reopen it again.
@@ -130,7 +130,54 @@ exports.run = async function run() {
   assert.match(explainLog.prompt, /`car\.ts:1-3`/);
   assert.match(explainLog.prompt, new RegExp(`at commit ${head.slice(0, 7)} \\(in review ${reviewId}\\)`));
   assert.match(explainLog.prompt, /return 2;/);
-  console.log("ok - Explain with Claude");
+  assert.match(explainLog.prompt, /ONE paragraph/);
+  assert.deepEqual(answer.actions, ["math", "examples", "used", "uml"], "section buttons offered");
+  console.log("ok - Explain with Claude gives one paragraph and section buttons");
+
+  // 7b. Section buttons add their section below the paragraph; the UML one draws a Mermaid diagram.
+  await vscode.commands.executeCommand("codestudy._answerAction", "math");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "done", answer.statusText);
+  assert.match(answer.markdown, /^Linear interpolation[\s\S]*## Math/);
+  assert.deepEqual(answer.actions, ["examples", "used", "uml"], "a used button goes away");
+  await vscode.commands.executeCommand("codestudy._answerAction", "uml");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.match(answer.markdown, /```mermaid/);
+  assert.match(JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8")).prompt, /sequenceDiagram/);
+  await waitFor(async () => (await vscode.commands.executeCommand("codestudy._lastAnswer")).diagrams > 0, "the diagram to draw");
+  console.log("ok - Math and UML buttons, diagram drawn");
+
+  // 7c. No selection: the method around the cursor is found (braces here, no language server), selected, explained.
+  let ed = await vscode.window.showTextDocument(doc);
+  ed.selection = new vscode.Selection(1, 4, 1, 4);
+  await vscode.commands.executeCommand("codestudy.claude.explain");
+  let fakeLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  assert.match(fakeLog.prompt, /This method \(`speed`\), from `car\.ts:1-3`/);
+  assert.equal(ed.selection.start.line, 0, "method highlighted from its header");
+  assert.equal(ed.selection.end.line, 2, "to its closing brace");
+  console.log("ok - Explain finds and highlights the method");
+
+  // 7d. One line: just a short explanation, no buttons.
+  ed = await vscode.window.showTextDocument(doc);
+  ed.selection = new vscode.Selection(1, 2, 1, 9);
+  await vscode.commands.executeCommand("codestudy.claude.explain");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  fakeLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  assert.match(fakeLog.prompt, /Explain what this line does/);
+  assert.match(fakeLog.prompt, /`car\.ts:2`/);
+  assert.deepEqual(answer.actions, [], "no section buttons for a line");
+  console.log("ok - a single line gets only an explanation");
+
+  // 7e. Review one file from its diff: comments land on that file, the review summary stays as it was.
+  const summaryBefore = (await store.load(reviewId)).summary;
+  await vscode.commands.executeCommand("codestudy.claude.reviewFile", uri);
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "done", answer.statusText);
+  assert.match(answer.markdown, /What changed in this file/);
+  const afterFile = await store.load(reviewId);
+  assert.ok(afterFile.threads.some((t) => t.comments[0].body === "File finding" && t.anchor.path === "car.ts"));
+  assert.equal(afterFile.summary, summaryBefore);
+  console.log("ok - Review This File with Claude");
 
   // 8. A missing Claude Code shows the install help instead of failing silently.
   await vscode.workspace

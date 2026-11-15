@@ -21,17 +21,20 @@
       {
         "command": "codestudy.createFromCommit",
         "title": "Create Review from Commit",
-        "category": "CodeStudy"
+        "category": "CodeStudy",
+        "icon": "$(git-commit)"
       },
       {
         "command": "codestudy.createFromRange",
         "title": "Create Review from Branch Range",
-        "category": "CodeStudy"
+        "category": "CodeStudy",
+        "icon": "$(git-branch)"
       },
       {
         "command": "codestudy.createFromFileHistory",
         "title": "Create Review from File History",
-        "category": "CodeStudy"
+        "category": "CodeStudy",
+        "icon": "$(history)"
       },
       {
         "command": "codestudy.compareRevisions",
@@ -41,8 +44,9 @@
       },
       {
         "command": "codestudy.blameLine",
-        "title": "Blame Current Line",
-        "category": "CodeStudy"
+        "title": "Blame This Line",
+        "category": "CodeStudy",
+        "icon": "$(git-commit)"
       },
       {
         "command": "codestudy.refresh",
@@ -113,6 +117,36 @@
         "title": "Why Is This Line Like This?",
         "category": "CodeStudy",
         "icon": "$(history)"
+      },
+      {
+        "command": "codestudy.newReview",
+        "title": "New Review...",
+        "category": "CodeStudy",
+        "icon": "$(add)"
+      },
+      {
+        "command": "codestudy.claude.reviewFile",
+        "title": "Review This File with Claude",
+        "category": "CodeStudy",
+        "icon": "$(sparkle)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.claude.explainLine",
+        "title": "Explain This Line with Claude",
+        "icon": "$(symbol-string)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.claude.explainMethod",
+        "title": "Explain This Method with Claude",
+        "icon": "$(symbol-method)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.claude.explainClass",
+        "title": "Explain This Class with Claude",
+        "icon": "$(symbol-class)"
       }
     ],
     "viewsContainers": {
@@ -141,16 +175,41 @@
     "menus": {
       "view/title": [
         {
+          "command": "codestudy.newReview",
+          "when": "view == codestudy.reviews",
+          "group": "navigation@1"
+        },
+        {
+          "command": "codestudy.claude.review",
+          "when": "view == codestudy.reviews",
+          "group": "navigation@2"
+        },
+        {
           "command": "codestudy.refresh",
           "when": "view == codestudy.reviews",
-          "group": "navigation"
+          "group": "navigation@3"
         }
       ],
       "view/item/context": [
         {
+          "command": "codestudy.claude.reviewFile",
+          "when": "view == codestudy.reviews && viewItem == file",
+          "group": "inline@1"
+        },
+        {
           "command": "codestudy.compareRevisions",
           "when": "view == codestudy.reviews && viewItem == file",
-          "group": "inline"
+          "group": "inline@2"
+        },
+        {
+          "command": "codestudy.claude.reviewFile",
+          "when": "view == codestudy.reviews && viewItem == file",
+          "group": "1_claude@1"
+        },
+        {
+          "command": "codestudy.compareRevisions",
+          "when": "view == codestudy.reviews && viewItem == file",
+          "group": "2_nav@1"
         },
         {
           "command": "codestudy.claude.review",
@@ -247,12 +306,54 @@
         {
           "command": "codestudy.claude.explain",
           "when": "resourceScheme == file || resourceScheme == codestudy",
-          "group": "codestudy@1"
+          "group": "0_codestudy@1"
+        },
+        {
+          "command": "codestudy.claude.explainMethod",
+          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "group": "0_codestudy@2"
+        },
+        {
+          "command": "codestudy.claude.explainClass",
+          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "group": "0_codestudy@3"
+        },
+        {
+          "command": "codestudy.claude.explainLine",
+          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "group": "0_codestudy@4"
         },
         {
           "command": "codestudy.claude.whyLine",
           "when": "resourceScheme == file || resourceScheme == codestudy",
-          "group": "codestudy@2"
+          "group": "0_codestudy@5"
+        },
+        {
+          "command": "codestudy.blameLine",
+          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "group": "0_codestudy@6"
+        },
+        {
+          "command": "codestudy.claude.reviewFile",
+          "when": "resourceScheme == codestudy",
+          "group": "1_codestudyReview@1"
+        },
+        {
+          "command": "codestudy.claude.review",
+          "when": "resourceScheme == codestudy",
+          "group": "1_codestudyReview@2"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "codestudy.claude.explain",
+          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "group": "navigation@9"
+        },
+        {
+          "command": "codestudy.claude.reviewFile",
+          "when": "resourceScheme == codestudy",
+          "group": "navigation@10"
         }
       ]
     },
@@ -282,7 +383,8 @@
     "@codestudy/core": "0.0.1",
     "@vscode/markdown-it-katex": "^1.1.2",
     "katex": "^0.19.1",
-    "markdown-it": "^15.0.3"
+    "markdown-it": "^15.0.3",
+    "mermaid": "^11.17.2"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",
@@ -290,5 +392,10 @@
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
     "vitest": "^2.1.9"
+  },
+  "icon": "media/logo.png",
+  "galleryBanner": {
+    "color": "#4f46e5",
+    "theme": "dark"
   }
 }

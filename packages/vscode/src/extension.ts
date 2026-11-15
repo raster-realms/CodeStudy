@@ -11,7 +11,7 @@ import {
   type ReviewFile,
 } from "@codestudy/core";
 import { registerClaudeCommands } from "./claude/commands.js";
-import { ReviewComments } from "./comments.js";
+import { ReviewComments, setAvatars } from "./comments.js";
 import { SCHEME, parseRevisionUri, revisionUri } from "./uris.js";
 
 /** Repository context, resolved once from the first workspace folder. */
@@ -67,6 +67,17 @@ async function openDiff(file: ReviewFile, from: string | null, to: string, revie
 
 // ---- Tree view: reviews -> files ----
 
+const icon = (name: string, color: string) => new vscode.ThemeIcon(name, new vscode.ThemeColor(color));
+
+/** Purple sparkle: Claude's suggestions wait for you. Yellow: open threads. Green: all threads resolved. */
+function reviewIcon(r: Review, pendingAi: number): vscode.ThemeIcon {
+  if (pendingAi) return icon("sparkle", "charts.purple");
+  const threads = visibleThreads(r);
+  if (threads.some((t) => !t.resolved)) return icon("comment-discussion", "charts.yellow");
+  if (threads.length || r.summary) return icon("pass-filled", "charts.green");
+  return icon(r.target.kind === "fileHistory" ? "history" : r.target.kind === "commit" ? "git-commit" : "git-pull-request", "charts.blue");
+}
+
 type Node = { kind: "review"; review: Review } | { kind: "file"; review: Review; file: ReviewFile };
 
 class ReviewTree implements vscode.TreeDataProvider<Node> {
@@ -88,7 +99,7 @@ class ReviewTree implements vscode.TreeDataProvider<Node> {
         `**${r.title}** (${r.id})\n\n${r.revisions.map((c) => `- \`${short(c.sha)}\` ${c.subject} — ${c.author}`).join("\n")}` +
           (r.summary ? `\n\n---\n${r.summary}` : ""),
       );
-      item.iconPath = new vscode.ThemeIcon("checklist");
+      item.iconPath = reviewIcon(r, pending);
       item.contextValue = "review";
       return item;
     }
@@ -179,25 +190,39 @@ async function compareRevisions(node: Node) {
 
 async function blameCurrentLine(repo: Repo) {
   const editor = vscode.window.activeTextEditor;
-  if (!editor || editor.document.uri.scheme !== "file") {
+  const uri = editor?.document.uri;
+  const ref = uri && parseRevisionUri(uri);
+  // A review diff document is blamed at its own commit; a normal file at HEAD.
+  let rel: string | undefined;
+  let rev = "HEAD";
+  if (ref?.revision) {
+    rel = ref.path;
+    rev = ref.revision;
+  } else if (uri?.scheme === "file") {
+    rel = vscode.workspace.asRelativePath(uri, false).replace(/\\/g, "/");
+  }
+  if (!editor || !rel) {
     vscode.window.showInformationMessage("CodeStudy: open a file from the repository to blame a line.");
     return;
   }
-  const rel = vscode.workspace.asRelativePath(editor.document.uri, false).replace(/\\/g, "/");
   const line = editor.selection.active.line + 1;
   try {
-    const [b] = await blame(repo.git, "HEAD", rel, { start: line, end: line });
+    const [b] = await blame(repo.git, rev, rel, { start: line, end: line });
     const reviews = reviewsByCommit(await repo.store.loadAll()).get(b.commit) ?? [];
     const reviewed = reviews.length ? `reviewed in ${reviews.join(", ")}` : "not reviewed in CodeStudy";
-    vscode.window.showInformationMessage(
-      `Line ${line}: ${short(b.commit)} by ${b.author} on ${b.authorTime.slice(0, 10)} — "${b.summary}" (${reviewed})`,
-    );
+    const msg = `Line ${line}: ${short(b.commit)} by ${b.author} on ${b.authorTime.slice(0, 10)} — "${b.summary}" (${reviewed})`;
+    // Not awaited, so the command finishes while the message stays up.
+    void vscode.window.showInformationMessage(msg, "Ask Claude Why", "Copy Commit").then((pick) => {
+      if (pick === "Ask Claude Why") void vscode.commands.executeCommand("codestudy.claude.whyLine");
+      if (pick === "Copy Commit") void vscode.env.clipboard.writeText(b.commit);
+    });
   } catch (e) {
     vscode.window.showErrorMessage(`CodeStudy: ${(e as Error).message}`);
   }
 }
 
 export function activate(context: vscode.ExtensionContext) {
+  setAvatars(context.extensionUri);
   const tree = new ReviewTree();
   const comments = new ReviewComments(
     async () => (await getRepo())?.store ?? null,
@@ -233,6 +258,17 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, new RevisionContentProvider()),
     vscode.window.registerTreeDataProvider("codestudy.reviews", tree),
     vscode.commands.registerCommand("codestudy.refresh", refreshEverything),
+    vscode.commands.registerCommand("codestudy.newReview", async () => {
+      const picked = await vscode.window.showQuickPick(
+        [
+          { label: "$(git-branch) Branch", detail: "Everything a branch changed compared to another, e.g. main", command: "codestudy.createFromRange" },
+          { label: "$(git-commit) Commit", detail: "One commit", command: "codestudy.createFromCommit" },
+          { label: "$(history) File history", detail: "Every commit that touched the open file", command: "codestudy.createFromFileHistory" },
+        ],
+        { placeHolder: "What do you want to review?" },
+      );
+      if (picked) await vscode.commands.executeCommand(picked.command);
+    }),
     vscode.commands.registerCommand(
       "codestudy.createFromCommit",
       withRepo(async (repo) => {

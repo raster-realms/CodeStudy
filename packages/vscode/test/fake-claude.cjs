@@ -28,7 +28,17 @@ async function main() {
 
   let result;
   const review = /Review CodeStudy review (cr-[0-9a-f]+)/.exec(prompt);
-  if (review) {
+  const oneFile = /Review one file of CodeStudy review (cr-[0-9a-f]+): `([^`]+)`/.exec(prompt);
+  if (oneFile) {
+    await call("get_review", { reviewId: oneFile[1] });
+    await call("get_diff", { reviewId: oneFile[1], path: oneFile[2] });
+    await call("add_comment", { reviewId: oneFile[1], path: oneFile[2], startLine: 2, body: "File finding", severity: "question" });
+    result = "## What changed in this file\n- speed\n\n## Issues\n- `car.ts:2` magic number";
+  } else if (/only a "## UML" section/.test(prompt)) {
+    result = "## UML\n```mermaid\nsequenceDiagram\n  Car->>Engine: speed()\n```\n- `car.ts:1` calls the engine";
+  } else if (/only a "## Math" section/.test(prompt)) {
+    result = "## Math\n$$v = 2$$";
+  } else if (review) {
     const r = JSON.parse(text(await call("get_review", { reviewId: review[1] })));
     const path = r.files[0].path;
     await call("get_diff", { reviewId: r.id, path });
@@ -37,7 +47,7 @@ async function main() {
     await call("set_review_summary", { reviewId: r.id, summary });
     result = summary;
   } else {
-    result = "## Summary\nLinear interpolation: $a + (b - a)\\,t$.";
+    result = "Linear interpolation: $a + (b - a)\\,t$.";
   }
   await client.close();
   emit({ type: "result", subtype: "success", is_error: false, result, duration_ms: 42 });
