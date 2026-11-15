@@ -7,23 +7,29 @@ Facts (call sites, relationships, blame) come from analysis and git, never inven
 
 - [x] Monorepo: `core`, `mcp`, `vscode` (TypeScript, npm workspaces, vitest, esbuild)
 - [x] Experiment 1: reviews stored in git refs, synced between clones with push/fetch
-- [x] Experiment 2: diff between any two revisions in VS Code via a virtual document scheme (built, needs a manual run)
+- [x] Experiment 2: diff between any two revisions in VS Code via a virtual document scheme (tested inside VS Code)
 - [x] Experiment 3: MCP server tested with a real stdio client: list/get reviews, diffs, files, blame, AI comments
 
 ## Phase 1: review core (weeks 1–4)
 
-- Review states draft → open → summarized → closed; per-reviewer "read" marks
-- Comments through the VS Code Comments API: threads, replies, resolve, defect severity
-- Show AI suggestions with accept/dismiss
-- Re-anchoring comments after code changes (context hash already stored)
-- Revision slider as a proper UI (now a two-step pick)
-- Blame, basic: blame gutter/hover in the review diff, with commit, author, date, message
+- [ ] Review states draft → open → summarized → closed; per-reviewer "read" marks (stored, no UI yet)
+- [x] Comments through the VS Code Comments API: threads, replies, resolve, reopen, Note/Question/Defect
+- [x] Show AI suggestions with accept/dismiss
+- [ ] Re-anchoring comments after code changes (context hash already stored)
+- [ ] Revision slider as a proper UI (now a two-step pick)
+- [x] Blame, basic: Blame This Line in files and review diffs, with Ask Claude Why
+- [ ] Blame gutter/hover in the review diff
 
 ## Phase 2: Claude reviews (weeks 5–6) → public beta 0.1
 
-- MCP server registered by the extension; `.mcp.json` snippet; `npx` package
-- `review-changes` prompt polished on real branches (cargame)
-- Publish to the VS Code Marketplace and Open VSX
+- [x] Claude buttons run the user's own Claude Code headless, with the MCP server bundled in the extension
+- [x] Review with Claude, Review This File, Ask about a review; large reviews pick their riskiest files
+- [x] Explain (selection, method, class, line) with Math, Examples, Where it's used and UML sections on demand
+- [x] Why is this line like this?
+- [ ] `.mcp.json` snippet command; `npx` package for the MCP server
+- [ ] `review-changes` prompt polished on real branches (cargame)
+- [ ] Check Anthropic's terms for products that run users' Claude Code subscriptions before selling
+- [ ] Publish to the VS Code Marketplace and Open VSX
 
 ## Blame (spans phases 1–3)
 
@@ -59,4 +65,5 @@ Facts (call sites, relationships, blame) come from analysis and git, never inven
 
 - Fetching reviews overwrites local ones (`+` refspec); merging divergent reviews is not done
 - Renamed files: older revisions use the old path only for the base side of the diff
-- The extension has been type-checked and bundled but not yet run in VS Code
+- Method/class detection without language support uses braces; braces in block comments can fool it
+- Explanations aren't cached yet
