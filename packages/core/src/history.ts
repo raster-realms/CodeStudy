@@ -31,6 +31,19 @@ export function parseNameStatus(out: string): ReviewFile[] {
   return files;
 }
 
+/** The short form of a commit id, as git prints it. */
+export const shortSha = (sha: string | null) => (sha ? sha.slice(0, 7) : "empty");
+
+/** One commit's metadata. */
+async function readCommit(git: Git, sha: string): Promise<Revision> {
+  return parseLog(await git.run(["log", "-1", LOG_FORMAT, sha]))[0];
+}
+
+/** Files one commit changed (against its first parent, or everything for a root commit). */
+async function commitFiles(git: Git, sha: string): Promise<ReviewFile[]> {
+  return parseNameStatus(await git.run(["diff-tree", "--no-commit-id", "-r", "-M", "--name-status", "--root", sha]));
+}
+
 export interface ResolvedTarget {
   base: string | null;
   revisions: Revision[];
@@ -42,12 +55,8 @@ export async function resolveTarget(git: Git, target: ReviewTarget): Promise<Res
   switch (target.kind) {
     case "commit": {
       const sha = await git.revParse(target.commit);
-      const revisions = parseLog(await git.run(["log", "-1", LOG_FORMAT, sha]));
-      const base = revisions[0].parents[0] ?? null;
-      const files = parseNameStatus(
-        await git.run(["diff-tree", "--no-commit-id", "-r", "-M", "--name-status", "--root", sha]),
-      );
-      return { base, revisions, files };
+      const commit = await readCommit(git, sha);
+      return { base: commit.parents[0] ?? null, revisions: [commit], files: await commitFiles(git, sha) };
     }
     case "range": {
       const head = await git.revParse(target.head);
@@ -92,19 +101,14 @@ export interface CommitDetails extends Revision {
 /** One commit with its message and changes, for "why is this line like this?". */
 export async function commitDetails(git: Git, rev: string, maxPatchChars = 60_000): Promise<CommitDetails> {
   const sha = await git.revParse(rev);
-  const [info] = parseLog(await git.run(["log", "-1", LOG_FORMAT, sha]));
   const message = (await git.run(["log", "-1", "--format=%B", sha])).trim();
-  const files = parseNameStatus(
-    await git.run(["diff-tree", "--no-commit-id", "-r", "-M", "--name-status", "--root", sha]),
-  );
-  const fullPatch = await git.run(["show", "-M", "--format=", "--patch", sha]);
-  const patchTruncated = fullPatch.length > maxPatchChars;
+  const patch = await git.run(["show", "-M", "--format=", "--patch", sha]);
   return {
-    ...info,
+    ...(await readCommit(git, sha)),
     message,
-    files,
-    patch: patchTruncated ? fullPatch.slice(0, maxPatchChars) : fullPatch,
-    patchTruncated,
+    files: await commitFiles(git, sha),
+    patch: patch.slice(0, maxPatchChars),
+    patchTruncated: patch.length > maxPatchChars,
   };
 }
 

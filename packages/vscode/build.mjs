@@ -1,4 +1,4 @@
-// Bundles the extension and the MCP server it ships, and copies KaTeX's stylesheet and fonts for the answer panel.
+// Bundles the extension and the MCP server it ships, and copies the answer panel's KaTeX and Mermaid assets.
 import { build } from "esbuild";
 import { cpSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -15,6 +15,8 @@ await build({
   external: ["vscode"],
   sourcemap: true,
   outfile: "dist/extension.js",
+  // Exported web pages link the KaTeX stylesheet of the same version the panel uses.
+  define: { __KATEX_VERSION__: JSON.stringify(require("katex/package.json").version) },
 });
 
 // The MCP server runs as its own process (started by Claude Code), with VS Code's runtime acting as Node.
@@ -29,12 +31,12 @@ await build({
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
 });
 
-const katexDist = join(dirname(require.resolve("katex/package.json")), "dist");
-mkdirSync("dist/katex", { recursive: true });
-cpSync(join(katexDist, "katex.min.css"), "dist/katex/katex.min.css");
-cpSync(join(katexDist, "fonts"), "dist/katex/fonts", { recursive: true });
-// Mermaid draws the UML diagrams in the answer panel.
-const mermaidDist = join(dirname(require.resolve("mermaid/package.json")), "dist");
-mkdirSync("dist/mermaid", { recursive: true });
-cpSync(join(mermaidDist, "mermaid.min.js"), "dist/mermaid/mermaid.min.js");
+// The answer panel's assets: KaTeX (math) and Mermaid (UML diagrams), copied from each package's dist folder.
+function copyAssets(pkg, files) {
+  const from = join(dirname(require.resolve(`${pkg}/package.json`)), "dist");
+  mkdirSync(`dist/${pkg}`, { recursive: true });
+  for (const f of files) cpSync(join(from, f), `dist/${pkg}/${f}`, { recursive: true });
+}
+copyAssets("katex", ["katex.min.css", "fonts"]);
+copyAssets("mermaid", ["mermaid.min.js"]);
 console.log("built dist/extension.js, dist/mcp.mjs, dist/katex, dist/mermaid");

@@ -15,5 +15,5 @@
     "build": "tsc -b",
     "test": "vitest run"
   },
-  "license": "MIT"
+  "license": "SEE LICENSE IN LICENSE"
 }

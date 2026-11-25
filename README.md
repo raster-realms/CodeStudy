@@ -1,71 +1,268 @@
-<p align="center"><img src="packages/vscode/media/logo.png" width="96" alt=""></p>
+<p align="center"><img src="packages/vscode/media/logo.png" width="96" alt="CodeStudy logo"></p>
 
-# CodeStudy
+<h1 align="center">CodeStudy</h1>
 
-Crucible-style code review for VS Code, with Claude on top.
+<p align="center">Code review and code understanding for VS Code, with AI on top.</p>
 
-Review a commit, a whole branch, or the full history of one file. Comment on lines, and let Claude review the
-changes, explain any method or class (with math, examples, call sites and UML diagrams), and tell you why a line is
-the way it is. Reviews are stored in your git repository; Claude is your own Claude Code.
+<p align="center">
+Review commits and branches like in Crucible · explain any method with math, pseudocode and UML ·
+step through worked examples like a debugger · plot what the code does · keep everything in git
+</p>
 
-## Features
+---
 
-- **Reviews as objects.** A commit, a branch (against its merge base) or a file's history, with side-by-side diffs
-  between any two revisions.
-- **Line comments.** Threads with replies, 📝 Note / ❓ Question / 🐞 Defect types, resolve and reopen.
-- **Review with Claude.** Claude reads the diffs and history, comments on real problems, and writes a summary:
-  what changed, the risks, where to look first. Its comments arrive as suggestions you accept or dismiss. Big
-  branches: Claude picks the riskiest files, or you pick one file.
-- **Explain with Claude.** On a selection, a method or a whole class (found and highlighted for you): one paragraph
-  first, then buttons for 🧮 Math (LaTeX), 🧪 Examples with step-by-step traces, 📍 Where it's used, and 🧩 UML
-  diagrams (Mermaid). A single line gets a short explanation.
-- **Why is this line like this?** Claude follows blame and commit history, and the review discussions that covered
-  those commits.
-- **Review-aware blame.** Who changed a line, in which commit, and which review covered it.
-- **Git-native.** Reviews live in `refs/codestudy/reviews/*` and sync with push and fetch. No server, no account.
-- **Use it from your own Claude chat.** An MCP server gives Claude Code or Claude Desktop the same review tools.
-- **Safe by design.** CodeStudy's Claude runs can read your code and history and write review comments, but can't
-  edit files, run commands or go online.
+## Contents
 
-## Get started
+- [Code reviews](#code-reviews)
+- [Comments](#comments)
+- [The sidebar](#the-sidebar)
+- [Review with Claude](#review-with-claude)
+- [Explain with Claude](#explain-with-claude)
+- [Examples & Playground](#-examples--playground)
+- [Plot](#-plot)
+- [Why is this line like this?](#why-is-this-line-like-this)
+- [Blame](#blame)
+- [Ask about a review](#ask-about-a-review)
+- [The answer panel](#the-answer-panel)
+- [Study sessions](#-study-sessions)
+- [AI: Claude Code or a local model](#ai-claude-code-or-a-local-model)
+- [Use it from your own Claude chat (MCP)](#use-it-from-your-own-claude-chat-mcp)
+- [Sharing reviews with your team](#sharing-reviews-with-your-team)
+- [Settings](#settings)
+- [Privacy and safety](#privacy-and-safety)
+- [Requirements and install](#requirements-and-install)
+- [License](#license)
 
-1. Build and install the extension:
-   ```bash
-   npm install
-   npm run build
-   npm run package -w codestudy
-   code --install-extension packages/vscode/codestudy.vsix
-   ```
-2. For the Claude features, install Claude Code and sign in once (`claude`, then `/login`).
-3. Open a git repository in VS Code, click the CodeStudy icon in the activity bar, and create a review.
+---
 
-## Documentation
+## Code reviews
 
-- [User guide](docs/user-guide.md): everything the extension does and how to use it, settings, sharing reviews,
-  MCP setup, troubleshooting.
-- [Architecture](docs/architecture.md): how it works inside: storage format, MCP server, how Claude Code is run,
-  the answer panel, tests.
-- [Plan](docs/plan.md): roadmap.
+A review is a named set of changes to go through, stored in your own git repository.
 
-## Repository layout
-
-| Package | What it is |
+| Review a… | What it covers |
 |---|---|
-| `packages/core` | Review engine: data model, git storage, diffs, blame |
-| `packages/mcp` | MCP server (`codestudy-mcp`) |
-| `packages/vscode` | The VS Code extension |
+| **Commit** | one commit against its parent |
+| **Branch** | everything a branch changed since it split from another (e.g. `feature/drift` against `main`) |
+| **File history** | every commit that ever touched one file, following renames |
 
-## Develop
+- **Side-by-side diffs** for every changed file: base on the left, the review's latest version on the right.
+- **Compare any two revisions** inside a review, e.g. what commit 3 of a branch did to one file.
+- Diffs are read-only snapshots served straight from git, so they never change under you while you work.
+
+## Comments
+
+- **Line comments** on any line or range in a review diff, in markdown.
+- **Threads** with replies, typed as 📝 **Note**, ❓ **Question** or 🐞 **Defect**.
+- **Resolve and reopen** threads; replying to a resolved thread reopens it.
+- **AI suggestions:** comments Claude writes arrive as ✨ suggestions. **Accept** turns one into a normal comment;
+  **Dismiss** hides it but keeps it in the review's history.
+- Every change is saved to the review in git immediately.
+
+## The sidebar
+
+Click the CodeStudy icon in the activity bar. It works like a mailbox: four folders, always shown with counts.
+
+```
+📌 Tracking          1
+📋 Reviews           4
+   └─ feature/drift → main     cr-1a2b · 3/10 reviewed · 5 commits
+      ├─ Car/Steering.cs       M · 💬 3 · 1 open
+      ├─ Car/Tire.cs           M
+      ├─ ✓ Reviewed            3
+      └─ 💬 Questions & AI reviews  2
+📚 Study sessions   12
+🗑 Trash             2
+```
+
+- **＋ New Review**, ✨ **Review with Claude** and ⟳ **Refresh** in the title bar.
+- **Colour-coded reviews:** purple ✨ = AI suggestions waiting, yellow = open threads, green = all resolved.
+- **✅ Mark files as reviewed:** they move into the review's **✓ Reviewed** folder, so the files still to look at stay
+  on top. The review shows your progress ("3/10 reviewed"). Marks are personal: they don't change anyone else's view.
+- **💬 Comment counts** on every file, and how many of its threads are still open.
+- **💬 Questions & AI reviews:** a review's own Claude answers (Review with Claude, Review This File, Ask) are kept
+  inside that review, ready to reopen. 📚 Study sessions holds the answers about code (Explain, Playground, Plot, Why).
+- **📌 Track** a review to pin it in **Tracking**. Tracking is personal too.
+- **🗑 Trash** reviews and study sessions you're done with. From the Trash: **Restore**, **Delete Permanently**
+  (after a confirmation), or **Empty Trash**.
+- Select several rows with Ctrl/Shift+click to mark, track, trash or restore them together.
+
+## Review with Claude
+
+Claude reads the review's diffs, the surrounding code and the history, then:
+
+- **Comments only on real issues** (bugs, risky changes, unclear code), not style nitpicks.
+- **Writes the review summary:** what changed, the risks, and where a human should look first.
+- **Big branches:** over 40 files, you choose between Claude picking the 15–25 riskiest files or you picking one
+  file to review in depth.
+- **Review one file:** from a file in the sidebar or from its open diff.
+
+You watch each step live: "Reading diff of car.cs", "Commenting on car.cs:42"…
+
+## Explain with Claude
+
+Right-click in any file, or in a review diff.
+
+| Command | Explains |
+|---|---|
+| 💡 **Explain with Claude** | your selection; with no selection, the method around the cursor, else the class |
+| 🔧 **Explain This Method** / 🏛 **This Class** | the whole method or class around the cursor |
+| 📏 **Explain This Line** | just one line |
+
+- The code being explained is **found and highlighted** for you, using the language's symbols, or matching braces
+  where there's no language support (e.g. C++ inside a review diff).
+- **One paragraph first.** Then you choose what to add, each as a button:
+
+| Button | Adds |
+|---|---|
+| 📝 **Pseudocode** | the logic in plain IF / FOR EACH / RETURN steps, keeping the code's own names |
+| 🧮 **Math** | the algorithm step by step, with its formulas in LaTeX mapped to the code's variables, complexity and invariants |
+| 🧪 **Examples & Playground** | worked examples you can load, tweak and step through like a debugger (see below) |
+| 📈 **Plot** | suggested plots of what the code computes (see below) |
+| 📍 **Where it's used** | every call site as a clickable `file:line`, with why it's called there |
+| 🧩 **UML diagram** | a class diagram (for classes) or a sequence diagram (for methods), drawn with Mermaid |
+
+You only wait for, and spend tokens on, what you ask for. A single line gets just a short explanation.
+
+## 🧪 Examples & Playground
+
+Click 🧪 **Examples & Playground** under an explanation, or right-click a method → **Examples & Playground with
+Claude**.
+
+- **Worked examples** as cards: typical, edge and failure cases, each with what it shows and the expected result.
+  Click one to load it.
+- **Controls** for the method's inputs (sliders, checkboxes, dropdowns) with realistic ranges from the code. Set
+  your own values any time; the outputs update instantly.
+- **Step through it like a debugger:** ⏮ ◀ ▶ ⏭ (or ← →) walk the steps. The original code is shown with an
+  **▶ arrow on the current line**, **inline values** after each executed line (`d = 4000`), a note on what the line
+  does, and the variables with the ones that just changed highlighted.
+- **Step in editor:** mirrors each step into your real source file, with the current line highlighted, an arrow in
+  the gutter, and the values as faint text after the lines.
+- **Honest about itself:** it runs a JavaScript copy Claude wrote, shows that copy, links to the original, and lists
+  what it simplified. Engine calls it can't copy become inputs with sensible defaults.
+- **Sealed off:** the copy runs in a worker with no access to VS Code, your files or the network, and is stopped if
+  a run takes more than a second.
+
+## 📈 Plot
+
+Right-click a method → **Plot with Claude**, or 📈 **Plot** under an explanation. Claude **suggests what's worth
+plotting**: "grip against slip angle, per surface", "force against load". Pick a suggestion to draw it:
+
+- **Several curves**, including one per option of a setting (e.g. per surface, with and without boost).
+- **Sliders** for the inputs the plot doesn't sweep.
+- **Hover** for a crosshair with each curve's value.
+- **📌 Keep curve** to compare before and after moving a slider.
+
+It uses the same sealed-off JavaScript copy as the Playground.
+
+## Why is this line like this?
+
+Right-click a line. Claude follows blame and the commit history (past commits that only moved or reformatted the
+line) and reads the review discussions that covered those commits. You get a short answer, the relevant history, and
+any related review discussion.
+
+## Blame
+
+Right-click → **Blame This Line**: the commit, author, date and message, and which CodeStudy review covered that
+commit, if any. Blame follows code moved between files. One click to **Ask Claude Why** or **Copy Commit**.
+
+## Ask about a review
+
+Right-click a review → **Ask Claude about This Review** and ask anything: "Which of these changes could break save
+games?", "What did commit 3 do?"
+
+## The answer panel
+
+Every AI answer opens in a panel beside your code:
+
+- **Live steps** while Claude works, and a **Stop** button.
+- **Rich answers in blocks:** text, math (KaTeX), diagrams (Mermaid) and code. Hover a block for its tools:
+  diagrams ⤢ close-up, ⬇ save as SVG, ⧉ copy the source; formulas ⤢ close-up, ⧉ copy LaTeX; code ⧉ copy.
+- **Close-up view:** full screen, zoom with the mouse wheel, drag to pan.
+- **Clickable code references:** `file:line` opens the file at that line.
+- **Length slider:** Brief (a few sentences), Short, Normal or Detailed, for every following answer.
+- **🪙 Token usage:** tokens and equivalent API cost for each run and in total.
+- **Export:** save the whole session as **Markdown** (renders on GitHub), a **web page** with the diagrams drawn,
+  or **SVG** diagram files.
+- **Your colours:** pick the accent colour (purple, blue, green, orange, pink, teal, or your theme's).
+
+## 📚 Study sessions
+
+Every finished AI answer is saved as a readable Markdown file and listed under **📚 Study sessions** until you delete
+it. Click one to reopen it (answer, diagrams, token usage, and the section buttons you hadn't used) without running
+the AI again. Rename it, or move it to the Trash. Sessions live in the repository (`.codestudy/sessions/`, to commit
+and share, or to add to `.gitignore`) or in private VS Code storage, your choice.
+
+## AI: Claude Code or a local model
+
+- **Claude Code:** your own Claude Code, under your own Claude account. Menus say "…with Claude".
+- **LM Studio:** a model running on your own computer: free, private, offline. CodeStudy runs the tool loop for it,
+  giving it the same review tools and read-only access to your repository. Menus say "…with AI". Answers depend on
+  the model; pick one that supports tool use.
+
+## Use it from your own Claude chat (MCP)
+
+CodeStudy includes an MCP server, so any Claude Code session (or Claude Desktop) can work with your reviews directly:
+list reviews, read diffs, files at any revision, blame and commits, add comments, write summaries.
+
+```bash
+claude mcp add codestudy -- node /path/to/codestudy/packages/mcp/dist/cli.js --repo .
+```
+
+Then ask: "Review CodeStudy review cr-1a2b3c4d". Comments made this way show up in VS Code like any others.
+
+## Sharing reviews with your team
+
+Reviews are stored as git refs (`refs/codestudy/reviews/*`) inside your repository, so they travel with your code:
+
+```bash
+git push origin "refs/codestudy/reviews/*:refs/codestudy/reviews/*"
+git fetch origin "+refs/codestudy/reviews/*:refs/codestudy/reviews/*"
+```
+
+Each review keeps its own edit history. No server, no account, no database.
+
+## Settings
+
+| Setting | What it does |
+|---|---|
+| **AI Provider** | **Claude Code**, or **LM Studio** for a local model. Menu names follow it |
+| **Response Length** | Brief / Short / Normal / Detailed; also the slider in the answer panel |
+| **Claude Path / Model** | where the `claude` program is, and the model for CodeStudy's runs |
+| **LM Studio URL / Model** | where LM Studio's server runs, and which loaded model to use |
+| **Accent Colour** | the colour of the answer panel, Playground and Plotter |
+| **Study sessions › Location** | in the repository, or private to you |
+
+## Privacy and safety
+
+- **Your own AI:** CodeStudy runs your own Claude Code under your own account, or a local model. CodeStudy has no
+  server and sends nothing anywhere itself.
+- **Read-only AI:** the AI can read your code and history and write review comments, but it can't edit files, run
+  commands or browse the web.
+- **AI comments are suggestions** until you accept them.
+- **AI-written code runs sealed off:** Playground and Plot copies run in a worker with no access to VS Code, files or
+  the network, with a time limit.
+
+## Requirements and install
+
+- VS Code 1.95 or newer, and `git`
+- For the AI features, either:
+  - [Claude Code](https://docs.anthropic.com/en/docs/claude-code), installed and signed in (`claude`, then `/login`), or
+  - [LM Studio](https://lmstudio.ai) with its server started and a model loaded (ideally one that supports tool use)
 
 ```bash
 npm install
 npm run build
-npm test                        # unit tests
-npm run test:ext -w codestudy   # integration tests inside VS Code
+npm run package -w codestudy
+code --install-extension packages/vscode/codestudy.vsix
 ```
 
-Press F5 in VS Code ("Run CodeStudy extension") to start an Extension Development Host.
+Open a git repository in VS Code and click the CodeStudy icon in the activity bar.
+
+**More:** the [user guide](docs/user-guide.md) covers every command, setting and troubleshooting step; the
+[architecture notes](docs/architecture.md) are for contributors.
 
 ## License
 
-[MIT](LICENSE)
+**Free for personal use.** Commercial use (at a company, or for paid work) needs a **one-time $20 licence** per
+person. It never expires, covers all future versions, and includes every feature. See [COMMERCIAL.md](COMMERCIAL.md)
+and the full terms in [LICENSE](LICENSE).

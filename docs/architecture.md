@@ -60,19 +60,53 @@ changed and re-renders.
 ```
 packages/
   core/     @codestudy/core: types, git wrapper, history, store, blame, threads, anchors
-  mcp/      @codestudy/mcp: MCP server (server.ts) and CLI (cli.ts)
+  mcp/      @codestudy/mcp
+    src/
+      server.ts          builds the server from the tool groups, plus the review-changes prompt
+      cli.ts             stdio entry point (--repo)
+      tools/             context.ts (shared helpers) · reviews.ts · history.ts · comments.ts
   vscode/   codestudy: the extension
     src/
-      extension.ts       activation, sidebar tree, diff documents, review creation, blame
-      comments.ts        Comments API controller: render threads, handle comment actions
+      extension.ts       activation only: wires the features together
+      repo.ts            the workspace's repository, the user's name, where a document's text comes from
       uris.ts            codestudy: URI format
-      claude/
-        commands.ts      Claude commands: review, review file, explain, why line, ask
-        runner.ts        spawns Claude Code and parses its stream
-        stream.ts        stream-json event parser, human-readable step names
-        prompts.ts       system prompt and task prompts
-        panel.ts         answer panel webview (markdown, KaTeX, Mermaid, buttons)
-        scope.ts         finds the enclosing method/class; highlights it
+      reviews/           the sidebar and everything on it
+        tree.ts          the mailbox tree: folders, reviews, files, the Reviewed folder, icons
+        shelf.ts         Track, Trash, Restore, Delete Permanently, Empty Trash
+        fileMarks.ts     Mark as Reviewed / Not Reviewed
+        create.ts        New Review and the three ways to create one
+        diff.ts          diff documents, Open diff, Compare Revisions
+        blame.ts         Blame This Line
+      comments/
+        reviewComments.ts  Comments API controller: renders threads, handles comment actions
+        threadView.ts    how one thread is drawn (labels, avatars, state)
+      sessions/          saved study sessions
+        sessionFile.ts   the file format (pure)
+        sessionStore.ts  reading and writing them, in the repo or private storage
+        sessionItem.ts   a session's sidebar row
+        commands.ts      Rename, Trash, Restore, Delete
+      licensing/         config.ts · lemonSqueezy.ts (pure) · licence.ts
+      ai/
+        index.ts         registers every AI command (+ provider-neutral twins, Open session, test hooks)
+        runner.ts        AiRunner: runs the chosen provider into an answer panel, saves the session
+        settings.ts      provider registry, response length, accent colour
+        length.ts        response lengths and their prompt rules
+        systemPrompt.ts  CodeStudy's rules for every run
+        source.ts        which file/commit the active editor shows
+        providers/       provider.ts (the contract) · claudeCode.ts · claudeStream.ts · lmStudio.ts ·
+                         openAiLoop.ts (tool loop for local models) · localTools.ts
+        panel/           answerPanel.ts · markdown.ts · blocks.ts · usage.ts · exportFormats.ts · exportSession.ts
+        review/          commands.ts · prompts.ts      Review, Review This File, Ask
+        explain/         commands.ts · prompts.ts · sections.ts · target.ts · scope.ts
+        why/             commands.ts · prompts.ts      Why Is This Line Like This?
+        port/            portSpec.ts · prompts.ts · runSpec.ts: what the Playground and the Plotter share
+        playground/      commands.ts · prompts.ts · spec.ts · playgroundPanel.ts · editorStepper.ts
+        plot/            commands.ts · prompts.ts · spec.ts · plotPanel.ts
+    webview/             the panels' pages
+      answer.css · answer.js · zoom.js · blocks/   the answer panel and its block modules
+      playground.css · playground.js               Examples & Playground
+      plot.css · plot.js                           the Plotter
+      shared/            ui.js (helpers, controls) · port.js (the sealed-off worker) · chart.js
     test/                integration tests run inside VS Code, plus a fake Claude
     media/               icons
     build.mjs            esbuild bundling + copying KaTeX and Mermaid assets
@@ -80,6 +114,11 @@ docs/
 ```
 
 npm workspaces; TypeScript (NodeNext, strict); vitest for unit tests; esbuild for the extension bundle.
+
+**Conventions.** One job per file, roughly 150 lines at most. A feature gets its own folder; an AI feature has
+`commands.ts` (returns its `vscode.Disposable[]`, takes the shared `AiRunner`) and `prompts.ts` (pure functions, no
+`vscode` import), and is added in `ai/index.ts`. Webview pages are real `.css`/`.js` files in `webview/`, loaded by
+nonce.
 
 ## Core: the review engine
 
@@ -121,6 +160,9 @@ interface Review {
   threads: Thread[];
   summary?: string;           // markdown
   readBy: Record<string, string[]>;
+  trashed?: boolean;          // in the shared trash
+  trashedAt?: string;
+  trackedBy?: string[];       // git user names who pinned it (personal)
 }
 
 interface Thread {
@@ -159,9 +201,9 @@ Each review is a git ref, `refs/codestudy/reviews/<id>`, pointing at a commit wh
    `comment by Claude`.
 4. `git update-ref <ref> <new> <old>` moves the ref only if it still points at `<old>`.
 
-Step 4 is a compare-and-swap. `ReviewStore.update(id, mutate, message)` loads, applies `mutate`, and retries if
-another writer (the MCP server in another process, a fetch) moved the ref in between. This is what lets the
-extension and Claude's MCP server write the same review safely.
+Step 4 is a compare-and-swap. `ReviewStore.update(id, mutate, message)` loads, applies `mutate` and saves; if
+another writer (the MCP server in another process, a fetch) moved the ref in between, the save fails with an error
+instead of overwriting their change. It doesn't retry yet, so the losing writer's action reports an error.
 
 If no git identity is configured, saves fall back to a CodeStudy identity through `GIT_AUTHOR_*`/`GIT_COMMITTER_*`.
 
@@ -171,12 +213,12 @@ reviews is future work.
 
 ## The MCP server
 
-`packages/mcp/src/server.ts` builds an `McpServer` (`@modelcontextprotocol/sdk`, zod schemas) for one repository.
+`packages/mcp/src/server.ts` builds an `McpServer` from the tool groups in `tools/` (`@modelcontextprotocol/sdk`, zod schemas) for one repository.
 `cli.ts` takes `--repo <path>` (default: current directory), resolves the git top level and serves over stdio.
 
 | Tool | Notes |
 |---|---|
-| `list_reviews` | read-only |
+| `list_reviews` | read-only; skips trashed reviews unless `includeTrash` |
 | `get_review` | the whole `Review` JSON |
 | `get_diff` | `reviewId`, `path`, optional `fromRevision`/`toRevision`; defaults to base → last commit |
 | `get_file` | `revision`, `path` |
@@ -208,13 +250,24 @@ built-in `vscode.diff` command: base on the left, the review's last commit on th
 
 ### Sidebar
 
-A `TreeDataProvider` in its own activity bar container (`codestudy`), view `codestudy.reviews`. Roots are reviews
-(`contextValue = "review"`), children are files (`"file"`). Icons are `ThemeIcon`s with chart colours chosen by
-review status. `viewsWelcome` provides the create buttons for an empty repository.
+A `TreeDataProvider` (`reviews/tree.ts`) in its own activity bar container (`codestudy`), view `codestudy.reviews`.
+It's laid out like a mailbox: the roots are always the four folders `group.tracked`, `group.active`,
+`group.sessions` and `group.trash` (the Trash holds reviews and study sessions). Under a folder come reviews
+(`review.<shelf>`) and sessions (`session.active` / `session.trash`); under a review, its files still to review
+(`file`), then a `reviewedGroup` folder holding the ones marked reviewed (`file.reviewed`), then a `reviewSessions`
+folder ("Questions & AI reviews") with the sessions whose `reviewId` is that review (the review commands pass
+`reviewId` to `AiRunner.run`, which stores it on the panel and so in the session). Sessions whose review no longer
+exists are listed under Study sessions. The menus in
+`package.json` key off these context values. Icons are `ThemeIcon`s with chart colours chosen by review status.
+
+**Reviewed files** use the review's `readBy` field, per git user name, through `isFileReviewed`, `setFilesReviewed`
+and `reviewedCount` in `core/src/shelf.ts`. A review row shows "n/m reviewed"; a file row shows its comment count
+(visible comments across its visible threads) and its open threads. `reviews/fileMarks.ts` marks or unmarks the
+picked files, a whole Reviewed folder, or a multi-selection.
 
 ### Comments
 
-`comments.ts` owns a `CommentController` (`codestudy`).
+`comments/reviewComments.ts` owns a `CommentController` (`codestudy`).
 
 - `commentingRangeProvider` allows comments on every line of a review diff document that has a revision and a
   review id.
@@ -230,9 +283,63 @@ review status. `viewsWelcome` provides the create buttons for an empty repositor
 A file watcher on `**/.git/refs/codestudy/**`, plus explicit calls after Claude runs, trigger a debounced (250 ms)
 refresh of the tree and of every rendered thread. Packed refs don't fire the watcher; the ⟳ button covers that.
 
+## AI providers
+
+The commands don't call Claude Code directly. They ask `currentProvider()` (`ai/settings.ts`) for the provider
+chosen in `codestudy.ai.provider`, read fresh on every run; an unknown value falls back to Claude Code.
+
+```ts
+interface AiProvider {
+  id: string;            // setting value, e.g. "claudeCode"
+  label: string;         // "Claude Code"; used in status lines and errors
+  pathSetting: string;   // opened by the "Set Path" button when the tool isn't found
+  run(req: AiRunRequest): Promise<{ exitCode; stderr }>;
+  notFoundHelp(): string;      // markdown
+  notSignedInHelp(): string;   // markdown
+}
+```
+
+`run` gets the repository root, the task prompt, CodeStudy's system prompt, the path of the bundled MCP server, an
+abort signal, and an `onEvent` callback for `AiEvent`s: `init` (whether the review tools connected), `tool` (with a
+human-readable `step`), `toolError`, `text`, and `result` (with `notSignedIn` when the tool refused for that
+reason). It throws `AiToolNotFoundError` when the tool can't be started.
+
+A provider must give the AI the CodeStudy MCP tools and read-only access to the repository, and must not let it
+edit files, run commands or go online.
+
+**Adding a provider:** implement `AiProvider` in `ai/providers/`, add it to `PROVIDERS` in `ai/settings.ts`, and add its
+value and label to the `codestudy.ai.provider` enum (and any settings it needs) in `package.json`. Tools that speak
+MCP and have a headless mode (other agent CLIs) fit directly; a plain model API would need CodeStudy to run the
+tool loop itself.
+
+**Menu names follow the provider.** Command titles are fixed in the manifest, so every AI command exists twice:
+`codestudy.claude.<name>` ("Review with Claude") and `codestudy.ai.<name>` ("Review with AI"), which just runs the
+first. Each menu entry is duplicated with `config.codestudy.ai.provider == 'claudeCode'` on the Claude one and
+`!= 'claudeCode'` on the neutral one, so switching the setting switches the names at once. A new provider that wants
+its own names ("Review with Codex") adds a third set the same way. `test/manifest.test.ts` checks that every Claude
+menu entry has its twin, and that no `when` clause uses `||` (it binds looser than `&&` and would escape the provider
+condition; use `=~` regexes instead).
+
+### LM Studio and other local models
+
+`providers/lmStudio.ts`. A local model only answers, so CodeStudy runs the agent loop itself
+(`providers/openAiLoop.ts`, pure, unit-tested against a stand-in server): it posts the conversation to the
+OpenAI-compatible `/chat/completions` with tool definitions, runs each `tool_calls` entry, appends the results as
+`tool` messages, and repeats until the model answers in text (at most 25 calls). Tool results are cut at 20,000
+characters; `<think>…</think>` reasoning is stripped; a server that rejects tools gets the question again without
+them. Token usage is summed from each reply's `usage`.
+
+The tools (`providers/localTools.ts`) are the CodeStudy review tools, reached as an MCP client of the bundled
+`dist/mcp.mjs` (started with VS Code's runtime, as for Claude Code), plus `read_file`, `search_code` (git grep) and
+`list_files` (git ls-files with a glob), all refusing paths outside the repository. There is nothing that writes
+files, runs commands or goes online. The model is the configured one, or the first non-embedding model from
+`/models`; an unreachable server becomes `AiToolNotFoundError`, which shows LM Studio's own setup help. Other
+OpenAI-compatible servers (Ollama, llama.cpp, vLLM) can reuse `openAiLoop.ts` and `localTools.ts` with a small
+provider class of their own.
+
 ## Running Claude Code
 
-`claude/runner.ts` runs the user's Claude Code headless for every Claude command:
+The Claude Code provider (`ai/providers/claudeCode.ts`) runs the user's Claude Code headless:
 
 ```
 claude -p
@@ -256,7 +363,7 @@ claude -p
   install help. A result saying "not logged in" becomes sign-in help.
 - An `AbortSignal` (the Stop button, or closing the panel) kills the process.
 
-`claude/stream.ts` parses stream-json lines into events:
+`ai/providers/claudeStream.ts` parses stream-json lines into events:
 
 | Event | From |
 |---|---|
@@ -266,14 +373,14 @@ claude -p
 | `text` | assistant text (kept as a fallback answer) |
 | `result` | the final result: ok/error, text, duration |
 
-`claude/commands.ts` ties it together. `run(title, prompt, {panel?, changesReviews?})` creates a panel (or appends
+`ai/runner.ts` ties it together. `AiRunner.run(title, prompt, {panel?, changesReviews?})` creates a panel (or appends
 to an existing one), runs Claude, streams steps into it, and returns `{panel, ok}`. For review commands it calls
 `onReviewsChanged` as soon as Claude calls `add_comment`/`set_review_summary`, so comments appear while Claude is
 still working.
 
 ## The answer panel
 
-`claude/panel.ts` is a `WebviewPanel` with scripts enabled under a strict Content Security Policy:
+`ai/panel/answerPanel.ts` is a `WebviewPanel` with scripts enabled under a strict Content Security Policy:
 
 ```
 default-src 'none'; style-src <webview> 'unsafe-inline'; font-src <webview>;
@@ -292,10 +399,33 @@ img-src <webview> https: data:; script-src 'nonce-<random>'
 - **Action buttons** (`setActions`) render under the answer; a click posts `action` with the id, which calls
   `panel.onAction` (ignored while a run is in progress). Explain uses this for its sections.
 - `appendMarkdown` adds a section under the current answer; `snapshot()` exposes the state to tests.
+- **Token usage.** Claude Code's result message carries `usage` (uncached input, cache read, cache write, output) and
+  `total_cost_usd`; `claudeStream.ts` parses them into an `AiUsage`, the runner calls `panel.addUsage(title, usage)`
+  per run, and `panel/usage.ts` (pure, unit-tested) formats the header badge and the per-run table with a total.
+- **Close-up view** (`webview/zoom.js`): clicking a drawn diagram or a `.katex-display` clones it into a full-screen
+  overlay with CSS-transform zoom and pan. The clone keeps its id, because Mermaid scopes each diagram's styles and
+  arrow markers to it. `window.CodeStudyZoom.open(el)` lets block toolbars open it.
+- **Blocks.** `panel/blocks.ts` (pure, unit-tested) splits the answer's markdown into blocks: `formula` (display
+  math), `diagram` (```mermaid), `code` (other fences) and `text` (everything else, a new block at each top-level
+  heading). Each block carries its rendered HTML, its own source and a key made of its position, kind and a hash of
+  its HTML. On the page, `webview/blocks/registry.js` draws each block through the module registered for its kind
+  (`blocks/text.js`, `diagram.js`, `formula.js`, `code.js`), which adds that kind's hover toolbar. `answer.js` keeps
+  the element of every block whose key is unchanged, so earlier diagrams aren't redrawn when a section is added.
+  Toolbar actions go to the extension as `copy` (to the clipboard) and `saveSvg` (save dialog) messages.
+  **Adding a block kind:** recognise it in `blocks.ts`, add `webview/blocks/<kind>.js` calling
+  `CodeStudyBlocks.register(kind, { tools, decorate })`, and list the script in `BLOCK_SCRIPTS` in `answerPanel.ts`.
+- **Accent colour.** The pages use CSS variables `--cs-a`, `--cs-b` (gradient) and `--cs-solid`. `currentAccent()` in
+  `ai/settings.ts` maps `codestudy.ui.accentColor` to them; the answer panel sends them with every update and the
+  Playground with its spec, and both resend when the setting changes.
+- **Export** (`panel/exportFormats.ts` pure and unit-tested, `panel/exportSession.ts` the dialogs and file writes):
+  the panel asks the page to `collect` the answer as drawn (HTML with inline SVG diagrams, each SVG on its own, and
+  the theme), then writes Markdown (the panel's markdown plus a usage table), a standalone HTML page (KaTeX
+  stylesheet of the bundled version from a CDN, injected at build time as `__KATEX_VERSION__`) or one `.svg` per
+  diagram.
 
 ## Finding the method or class to explain
 
-`claude/scope.ts`, `enclosingBlock(doc, position, "method" | "class")`:
+`ai/explain/scope.ts`, `enclosingBlock(doc, position, "method" | "class")`:
 
 1. **Symbols.** `vscode.executeDocumentSymbolProvider`. The innermost symbol containing the cursor whose kind is
    Method/Function/Constructor (or Class/Struct/Interface/Enum) wins. If the document has symbols but none
@@ -312,7 +442,7 @@ img-src <webview> https: data:; script-src 'nonce-<random>'
 
 `highlight(editor, range)` selects the range, reveals it, and flashes a whole-line purple decoration for 2.5 s.
 
-Explain's scope rules (`explain()` in `commands.ts`):
+Explain's scope rules (`pickTarget()` in `ai/explain/commands.ts`):
 
 | Situation | Scope |
 |---|---|
@@ -322,11 +452,11 @@ Explain's scope rules (`explain()` in `commands.ts`):
 | **Explain This Method/Class** | that kind, or a message if there's none |
 | **Explain This Line** | `line` |
 
-`line` gets one short paragraph and no buttons. Other scopes get one paragraph, then the four section buttons.
+`line` gets one short paragraph and no buttons. Other scopes get one paragraph, then the five section buttons.
 
 ## Prompts
 
-`claude/prompts.ts`. The system prompt (appended to Claude Code's own) says: there's no chat, the final message is
+Prompts live next to their feature (`ai/<feature>/prompts.ts`); the system prompt is `ai/systemPrompt.ts`, which is appended to Claude Code's own and says: there's no chat, the final message is
 shown as markdown, use `$` math, get facts from tools and say when something couldn't be verified, cite
 `path:line`, don't edit files, no preamble.
 
@@ -334,12 +464,91 @@ shown as markdown, use `$` math, get facts from tools and say when something cou
 |---|---|---|
 | `reviewPrompt(id, fileCount)` | Review with Claude | read diffs (or pick 15–25 files when over 40), comment only on real issues, write the summary: What changed / Risks / Where to look first |
 | `reviewFilePrompt(id, path)` | Review This File | one file's diff and context, comments on that file, no summary |
-| `explainPrompt(selection)` | Explain | one paragraph (line: 2–4 sentences; otherwise 3–5) |
-| `explainSectionPrompt(selection, id)` | section buttons | `math`, `examples`, `used`, `uml` (class diagram for classes, sequence diagram otherwise) |
+| `explainPrompt(selection, length)` | Explain | one paragraph, its sentence count set by the length |
+| `explainSectionPrompt(selection, id)` | section buttons | `pseudo`, `math`, `examples`, `used`, `uml` (class diagram for classes, sequence diagram otherwise) |
 | `whyLinePrompt(path, line, text, rev)` | Why is this line | blame → commit → follow moves → review comments |
 | `askPrompt(id, question)` | Ask | free question about a review |
 
 Code over 12,000 characters isn't inlined; the prompt gives the range and Claude reads it.
+
+**Response length.** `codestudy.ai.responseLength` (`brief` | `short` | `normal` | `detailed`) is read by
+`currentLength()` in `ai/settings.ts` on every run. `run()` appends `lengthRule(length)` to the task prompt (nothing
+for `normal`), and Explain's first paragraph uses the matching sentence count (Brief: 2–3, Normal: 3–5, Detailed:
+6–8). The answer panel's **Length** slider writes the same setting through `setLength()`, and every open panel
+redraws its slider when the setting changes.
+
+## Ports: Examples & Playground, and the Plotter
+
+Both tools are built on a **port**: a JavaScript copy of some code the AI writes, defining `function run(input)`.
+
+**Shared parts** (`ai/port/`):
+- `portSpec.ts` (pure, unit-tested): reads the last ```json block of the answer and validates the port's part:
+  `title`, `inputs` (number with min/max/step/default/unit, boolean, or choice), `outputs`, `notes`, `code`.
+  Identifiers, ranges (defaults clamped), sizes (12 inputs, 10 outputs, 20,000 characters of code).
+- `prompts.ts`: the port's fields and rules, shared by both prompts.
+- `runSpec.ts`: a `SpecTool` describes one tool (kind, headings, prompt, parse, describe, open). `runSpec()` runs the
+  AI with `present`, so the answer panel shows the tool's description (or why no spec could be made) instead of the
+  JSON, then opens the tool's panel.
+- `webview/shared/port.js`: runs the port in a **Web Worker** made from a Blob of the spec's code plus a small
+  harness. The pages' CSP is `default-src 'none'; script-src 'nonce-…'; worker-src blob:`, so the port gets no DOM,
+  no VS Code API, no network and no `eval`. Every call has a time limit (1 s in the Playground, 3 s in the Plotter,
+  which computes many points per call); a call that exceeds it terminates the worker, fails every pending call, and
+  starts a new worker. Results are matched to calls by id. `shared/ui.js` builds the input controls.
+
+**Examples & Playground** (`ai/playground/`). The spec adds `examples` (name, kind typical/edge/failure,
+description, values, expected; older answers' `presets` are read the same way), and the port's `run` returns
+`trace`: one `{line, note, vars}` per executed step, `line` numbered as in the original file. `playgroundPanel.ts`
+sends the spec with the original code and its first line number; `webview/playground.js` loads the first example,
+runs the port, and steps through the trace: it marks the current line, shows each executed line's latest values
+inline, the step's note, and the variables (those the step set highlighted). A newer input change drops a stale
+result. With **Step in editor** on, each step is posted to the extension and `editorStepper.ts` decorates the real
+file: the visible editor showing it (a working-tree file or a review diff of that path), else the working-tree file
+opened beside, with a whole-line highlight, a gutter arrow (`media/step.svg`), and `after` text for the values.
+
+**Plotter** (`ai/plot/`). The spec adds `plots`: title, why, `x` (a number input), `ys` (number outputs) and an
+optional `compare` (a boolean or choice input). `spec.ts` drops suggestions that name unknown or unsuitable inputs or
+outputs and refuses a spec with none left. `webview/plot.js` samples 120 points of `x` for each `compare` value in one
+worker call, the other inputs at their sliders, and draws them with `shared/chart.js` (axes, legend, hover crosshair;
+kept curves dashed).
+
+Entry points: the 🧪 Examples & Playground and 📈 Plot section buttons (`explain/commands.ts` routes them to
+`runPlayground` and `runPlot`), and **Examples & Playground with Claude** / **Plot with Claude**
+(`codestudy.claude.playground`, `codestudy.claude.plot`), which use `explain/target.ts`'s `selectCode("auto")` and
+refuse a single line.
+
+## Study sessions
+
+`src/sessions/`. Every finished AI run saves its answer panel as a study session: `AiRunner.saveSession()` after each
+successful run, and again when an explanation's section buttons change. `AnswerPanel.toSession()` gives the session:
+the panel's markdown, plus details (id, title, kind, created/updated, AI, the code an explanation is about, the
+section buttons still shown, token usage).
+
+- **Format** (`sessionFile.ts`, pure, unit-tested): one Markdown file per session. The first line is an HTML
+  comment holding the details as JSON (with `--` escaped so it can't end the comment early); then `# title` and the
+  answer, readable on GitHub or in any editor. Files are named `date-title-id.md`.
+- **Store** (`sessionStore.ts`): the folder is `.codestudy/sessions` in the repository, or the workspace's private
+  VS Code storage, per `codestudy.sessions.location`; it forgets its file index when the setting changes. It lists,
+  loads, saves, updates (rename, trash) and deletes, and fires `onDidChange` so the sidebar redraws.
+- **Reopening** (`codestudy.session.open` in `ai/index.ts`): `AiRunner.restore()` makes a panel with the session's id,
+  answer and usage, and, for an explanation, `offerSections()` offers the buttons not used yet. Using one runs the AI
+  and updates the same file.
+
+## Licensing
+
+`src/licensing/`. Free for personal use, a one-time licence for commercial use (terms in `LICENSE`, buying in
+`COMMERCIAL.md`). Nothing is ever locked; the code only asks and reminds.
+
+- `config.ts`: the shop's checkout URL and product id (empty until the Lemon Squeezy store exists; with no product id
+  any Lemon Squeezy key for the store is accepted, so set it before selling), the API base (overridable with
+  `CODESTUDY_LICENSE_API` for the tests), the price and the reminder interval.
+- `lemonSqueezy.ts` (pure, unit-tested): `activateKey()` posts the key and an anonymous install id to
+  `/v1/licenses/activate`; `interpretActivation()` accepts only an activated, active key for the configured product
+  and turns everything else (including network errors) into a readable reason.
+- `licence.ts`: `Licensing` keeps the chosen use (`personal` | `commercial`) and the licence details in
+  `globalState`, the key itself in `context.secrets`, and a status bar item shown only for commercial use without a
+  licence. `greet()` on startup asks the use once, and reminds an unlicensed commercial user at most every
+  `REMINDER_DAYS`. Commands: Enter Licence Key, Buy Commercial Licence, Licence Status, Choose Personal or Commercial
+  Use, Remove Licence Key. The key is checked once at entry; there's no recurring check, so it works offline.
 
 ## Testing
 
@@ -352,7 +561,9 @@ npm run test:ext -w codestudy   # integration tests inside a real VS Code
 - core: creating each kind of review in a temporary repository, updates and history, push/fetch between two
   clones, file history, diffs, blame, thread operations.
 - mcp: spawns the built CLI and drives it with a real MCP client.
-- vscode: the stream-json parser.
+- core also: tracking, trash and permanent delete.
+- vscode: the stream-json parser, the manifest (menu commands exist, provider twins, no `||` in menus, settings
+  match the code), and the Playground spec validator.
 
 **Integration tests** (`test/runTest.mjs`, `test/suite.cjs`). `@vscode/test-electron` launches VS Code (the installed
 one if found, otherwise a download) with a fresh user-data directory and `--disable-extensions`, on a temporary repo
@@ -365,15 +576,23 @@ with one review holding two AI suggestions. The suite checks, through the real c
 5. Dismiss hides the thread but keeps it stored.
 6. Review with Claude: the comment and summary land in the review through the bundled MCP server; the panel shows the
    steps and the answer; the Claude Code flags are right.
-7. Explain: one paragraph, section buttons; Math and UML append sections and the diagram really draws; the method is
-   found by braces and highlighted; a single line gets no buttons; Review This File comments without touching the
-   summary.
-8. A missing Claude Code shows install help.
+7. Explain: one paragraph, section buttons; Pseudocode, Math and UML append sections and the diagram really draws;
+   token usage adds up; export writes Markdown, HTML and SVG; Examples & Playground loads its first example, records
+   steps, goes to a step's line, recomputes when an input changes, and stops a port that hangs; the Plotter draws its
+   first suggestion (one curve per compared value) and switches to another; the method is found by braces and
+   highlighted; a single line gets no buttons; response length reaches the prompt; Review This File comments without
+   touching the summary; the "…with AI" twins work; LM Studio runs a local model with both kinds of tools.
+8. The sidebar: the four folders and their counts; track, trash, restore; mark files reviewed and back; study
+   sessions saved, reopened without running the AI, trashed and restored. Licensing: personal, commercial, bad and
+   good keys.
+9. A missing Claude Code shows install help.
 
 Claude is replaced by `test/fake-claude.cjs` (via `codestudy.claudePath`), which reads the prompt, connects to the
 MCP server from the `--mcp-config` the extension wrote, makes real tool calls, prints stream-json, and logs its
-arguments and prompt for the assertions. Hidden commands `codestudy._renderedThreads`, `codestudy._lastAnswer` and
-`codestudy._answerAction` let the suite see and drive the UI.
+arguments and prompt for the assertions. Hidden commands (`codestudy._renderedThreads`, `_treeRoots`,
+`_reviewRows`, `_lastAnswer`, `_answerAction`, `_exportAnswer`, `_playground`, `_playgroundSet`, `_playgroundStep`, `_plot`,
+`_plotChoose`, `_sessions`, `_licence`…) let the suite see and drive the UI. `runTest.mjs` also starts stand-ins for
+the Lemon Squeezy licence API and LM Studio's server.
 
 Close any VS Code that is in the middle of an update before running the integration tests; the installer's lock
 blocks a second instance.

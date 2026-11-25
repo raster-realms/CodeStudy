@@ -92,6 +92,7 @@ exports.run = async function run() {
   // 6. "Review with Claude" runs Claude Code (a stand-in here) with the bundled MCP server; its comment and
   //    summary land in the review, and the answer panel shows the markdown result.
   const fs = require("node:fs");
+  assert.equal(vscode.workspace.getConfiguration("codestudy").get("ai.provider"), "claudeCode", "Claude Code is the default AI provider");
   await vscode.workspace
     .getConfiguration("codestudy")
     .update("claudePath", process.env.CODESTUDY_FAKE_CLAUDE, vscode.ConfigurationTarget.Global);
@@ -130,22 +131,86 @@ exports.run = async function run() {
   assert.match(explainLog.prompt, /`car\.ts:1-3`/);
   assert.match(explainLog.prompt, new RegExp(`at commit ${head.slice(0, 7)} \\(in review ${reviewId}\\)`));
   assert.match(explainLog.prompt, /return 2;/);
-  assert.match(explainLog.prompt, /ONE paragraph/);
-  assert.deepEqual(answer.actions, ["math", "examples", "used", "uml"], "section buttons offered");
+  assert.match(explainLog.prompt, /ONE paragraph \(3 to 5 sentences/, "normal length by default");
+  assert.doesNotMatch(explainLog.prompt, /Length:/, "no length rule at normal length");
+  assert.deepEqual(answer.actions, ["pseudo", "math", "playground", "plot", "used", "uml"], "section buttons offered");
   console.log("ok - Explain with Claude gives one paragraph and section buttons");
 
   // 7b. Section buttons add their section below the paragraph; the UML one draws a Mermaid diagram.
+  await vscode.commands.executeCommand("codestudy._answerAction", "pseudo");
+  assert.match(JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8")).prompt, /only a "## Pseudocode" section/);
   await vscode.commands.executeCommand("codestudy._answerAction", "math");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.equal(answer.status, "done", answer.statusText);
   assert.match(answer.markdown, /^Linear interpolation[\s\S]*## Math/);
-  assert.deepEqual(answer.actions, ["examples", "used", "uml"], "a used button goes away");
+  assert.deepEqual(answer.actions, ["playground", "plot", "used", "uml"], "used buttons go away");
+  // Token usage: three runs so far (explanation, Pseudocode, Math), 1,000 in / 100 out each in the stand-in.
+  assert.equal(answer.usage.badge, "🪙 3.3k tokens · $0.04");
+  // (A selection has no method name, so the first run is titled by its first line.)
+  assert.deepEqual(answer.usage.rows.map((r) => r.title), ["Explain: export function speed() {", "📝 Pseudocode", "🧮 Math"]);
+  assert.deepEqual(answer.usage.total, { title: "Total", input: "3k", cached: "90%", output: "300", cost: "$0.04" });
   await vscode.commands.executeCommand("codestudy._answerAction", "uml");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.match(answer.markdown, /```mermaid/);
   assert.match(JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8")).prompt, /sequenceDiagram/);
   await waitFor(async () => (await vscode.commands.executeCommand("codestudy._lastAnswer")).diagrams > 0, "the diagram to draw");
+  // The answer is made of blocks: the Math section's formula and the UML diagram are blocks of their own.
+  assert.ok(answer.blocks.includes("formula") && answer.blocks.includes("diagram"), `blocks: ${answer.blocks}`);
   console.log("ok - Math and UML buttons, diagram drawn");
+
+  // 7a. Export the study session: Markdown keeps sources, HTML and SVG carry the drawn diagram.
+  const outDir = require("node:path").join(require("node:os").tmpdir(), `codestudy-export-${Date.now()}`);
+  const exported = (format) => vscode.commands.executeCommand("codestudy._exportAnswer", format, outDir);
+  const [mdFile] = await exported("markdown");
+  const md = fs.readFileSync(mdFile, "utf8");
+  assert.match(md, /^# Explain: export function speed\(\) \{\n\n_Exported from CodeStudy · \d{4}-\d\d-\d\d · Claude Code_/);
+  assert.match(md, /## Math[\s\S]*```mermaid/);
+  assert.match(md, /Token usage[\s\S]*\| 🧮 Math \|/);
+  const [htmlFile] = await exported("html");
+  assert.match(fs.readFileSync(htmlFile, "utf8"), /<svg[^>]*>/, "the web page has the diagram drawn");
+  const svgFiles = await exported("svg");
+  assert.equal(svgFiles.length, 1);
+  assert.match(fs.readFileSync(svgFiles[0], "utf8"), /^<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  fs.rmSync(outDir, { recursive: true, force: true });
+  console.log("ok - export as Markdown, web page and SVG");
+
+  // 7b2. Examples & Playground: the answer lists the examples (not the JSON); the first example loads, the port runs
+  //      in its worker and records steps to step through. Moving a control recomputes; a hanging port is stopped.
+  await vscode.commands.executeCommand("codestudy._answerAction", "playground");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.match(answer.markdown, /## 🧪 Examples & Playground\nOpened \*\*Speed\*\*[\s\S]*- \*\*Slow\*\* \(typical\): a gentle start → doubled = 20/);
+  assert.doesNotMatch(answer.markdown, /```json/, "the spec isn't shown as JSON");
+  assert.ok(!answer.actions.includes("playground"), "the button goes away once used");
+  const playground = () => vscode.commands.executeCommand("codestudy._playground");
+  const outputIs = (n) => waitFor(async () => (await playground())?.outputs?.doubled === n, `doubled = ${n}`);
+  await outputIs(20); // the first example, "Slow"
+  let pg = await playground();
+  assert.deepEqual(pg.examples, ["Slow", "Fast"]);
+  assert.equal(pg.steps, 2, "two recorded steps");
+  await vscode.commands.executeCommand("codestudy._playgroundStep", 1);
+  await waitFor(async () => (await playground())?.line === 2, "step 2 to be on line 2");
+  await vscode.commands.executeCommand("codestudy._playgroundSet", "speed", 30);
+  await outputIs(60);
+  await vscode.commands.executeCommand("codestudy._playgroundSet", "hang", true);
+  await waitFor(async () => /took longer than 1s/.test((await playground())?.error ?? ""), "the hanging port to be stopped");
+  await vscode.commands.executeCommand("codestudy._playgroundSet", "hang", false);
+  await outputIs(60);
+  console.log("ok - Examples & Playground: examples, stepping, live port, hang stopped");
+
+  // 7b3. Plot: the AI suggests plots; the Plotter draws the first (one curve per boost value) and switches to another.
+  await vscode.commands.executeCommand("codestudy._answerAction", "plot");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.match(answer.markdown, /## 📈 Plot\nOpened \*\*Speed curves\*\* beside this answer with 2 suggested plot/);
+  const plotState = () => vscode.commands.executeCommand("codestudy._plot");
+  await waitFor(async () => (await plotState())?.points === 120, "the first plot to draw");
+  let pl = await plotState();
+  assert.deepEqual(pl.series, ["Doubled · Boost false", "Doubled · Boost true"]);
+  await vscode.commands.executeCommand("codestudy._plotChoose", 1);
+  await waitFor(async () => (await plotState())?.plot === "Both outputs against speed", "the second plot");
+  await waitFor(async () => (await plotState())?.series?.length === 2, "two curves");
+  pl = await plotState();
+  assert.deepEqual(pl.series, ["Doubled", "Squared"]);
+  console.log("ok - Plot: suggestions drawn and switched");
 
   // 7c. No selection: the method around the cursor is found (braces here, no language server), selected, explained.
   let ed = await vscode.window.showTextDocument(doc);
@@ -168,16 +233,145 @@ exports.run = async function run() {
   assert.deepEqual(answer.actions, [], "no section buttons for a line");
   console.log("ok - a single line gets only an explanation");
 
+  // 7d2. The response length setting reaches the prompt: Brief asks for a few sentences.
+  await vscode.workspace.getConfiguration("codestudy").update("ai.responseLength", "brief", vscode.ConfigurationTarget.Global);
+  ed = await vscode.window.showTextDocument(doc);
+  ed.selection = new vscode.Selection(1, 4, 1, 4);
+  await vscode.commands.executeCommand("codestudy.claude.explain");
+  fakeLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  assert.match(fakeLog.prompt, /ONE paragraph \(2 to 3 sentences/);
+  assert.match(fakeLog.prompt, /Length: brief\. The whole answer is a few sentences/);
+  await vscode.workspace.getConfiguration("codestudy").update("ai.responseLength", undefined, vscode.ConfigurationTarget.Global);
+  console.log("ok - response length setting");
+
   // 7e. Review one file from its diff: comments land on that file, the review summary stays as it was.
+  //     The provider setting holds an unknown value here, which falls back to Claude Code.
+  const config = () => vscode.workspace.getConfiguration("codestudy");
+  await config().update("ai.provider", "someFutureTool", vscode.ConfigurationTarget.Global);
   const summaryBefore = (await store.load(reviewId)).summary;
   await vscode.commands.executeCommand("codestudy.claude.reviewFile", uri);
+  await config().update("ai.provider", undefined, vscode.ConfigurationTarget.Global);
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.equal(answer.status, "done", answer.statusText);
+  assert.match(answer.statusText, /^Done in/);
   assert.match(answer.markdown, /What changed in this file/);
   const afterFile = await store.load(reviewId);
   assert.ok(afterFile.threads.some((t) => t.comments[0].body === "File finding" && t.anchor.path === "car.ts"));
   assert.equal(afterFile.summary, summaryBefore);
   console.log("ok - Review This File with Claude");
+
+  // 7f. The neutral "…with AI" twin runs the same command.
+  ed = await vscode.window.showTextDocument(doc);
+  ed.selection = new vscode.Selection(1, 2, 1, 9);
+  await vscode.commands.executeCommand("codestudy.ai.explain");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "done", answer.statusText);
+  assert.match(answer.markdown, /Linear interpolation/);
+  console.log("ok - codestudy.ai.* twins run the same commands");
+
+  // 7f2. LM Studio: CodeStudy runs the tool loop itself. The stand-in server's model calls read_file (repo) and
+  //      get_file (CodeStudy MCP server) and then answers; tokens are counted from its usage.
+  const cfg = vscode.workspace.getConfiguration("codestudy");
+  await cfg.update("ai.provider", "lmStudio", vscode.ConfigurationTarget.Global);
+  await cfg.update("lmStudio.url", process.env.CODESTUDY_LMSTUDIO_URL, vscode.ConfigurationTarget.Global);
+  ed = await vscode.window.showTextDocument(doc);
+  ed.selection = new vscode.Selection(1, 2, 1, 9);
+  await vscode.commands.executeCommand("codestudy.ai.explain");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "done", `${answer.statusText}\n${answer.markdown}`);
+  assert.equal(answer.markdown, "Local answer. Tools worked: true.");
+  assert.deepEqual(answer.steps, ["Reading car.ts", "Reading car.ts at HEAD"]);
+  assert.equal(answer.usage.badge, "🪙 1.1k tokens", "tokens counted, no cost for a local model");
+  await cfg.update("ai.provider", undefined, vscode.ConfigurationTarget.Global);
+  console.log("ok - LM Studio: local model with CodeStudy's tools");
+
+  // 7g. The mailbox sidebar: four folders, always. Track, trash, restore; delete only works on reviews in the trash.
+  //     (The Study sessions count depends on how many answers the steps above saved, so it's left out here.)
+  const rows = async () => (await vscode.commands.executeCommand("codestudy._treeRoots")).filter((r) => !r.startsWith("group:sessions:"));
+  const node = async (shelf) => ({ kind: "review", review: await store.load(reviewId), shelf });
+  assert.deepEqual(await rows(), ["group:tracked:0", "group:active:1", "group:trash:0"]);
+  await vscode.commands.executeCommand("codestudy.review.track", await node("active"));
+  assert.deepEqual((await store.load(reviewId)).trackedBy, ["Tester"], "tracked by the git user");
+  assert.deepEqual(await rows(), ["group:tracked:1", "group:active:0", "group:trash:0"], "tracked reviews move to Tracking");
+  await vscode.commands.executeCommand("codestudy.review.trash", await node("tracked"));
+  assert.equal((await store.load(reviewId)).trashed, true);
+  assert.deepEqual(await rows(), ["group:tracked:0", "group:active:0", "group:trash:1"]);
+  // A row for a live (not trashed) review: delete must ignore it without asking.
+  const live = await node("active");
+  delete live.review.trashed;
+  await vscode.commands.executeCommand("codestudy.review.delete", live);
+  assert.ok(await store.load(reviewId), "delete ignores reviews that aren't in the trash");
+  await vscode.commands.executeCommand("codestudy.review.restore", await node("trash"));
+  await vscode.commands.executeCommand("codestudy.review.untrack", await node("tracked"));
+  const back = await store.load(reviewId);
+  assert.equal(back.trashed, undefined);
+  assert.equal(back.trackedBy, undefined);
+  assert.deepEqual(await rows(), ["group:tracked:0", "group:active:1", "group:trash:0"], "back in Reviews");
+  console.log("ok - mailbox sidebar: track, trash and restore");
+
+  // 7g1. Reviewed files: marking moves a file into the review's Reviewed folder (per person); unmarking brings it back.
+  const allReviewRows = async () => vscode.commands.executeCommand("codestudy._reviewRows", await store.load(reviewId));
+  const reviewRows = async () => (await allReviewRows()).filter((r) => !r.startsWith("answers:")); // answers: see 7g2
+  assert.deepEqual(await reviewRows(), ["file:car.ts"]);
+  const fileNode = async (reviewed) => {
+    const r = await store.load(reviewId);
+    return { kind: "file", review: r, file: r.files[0], reviewed };
+  };
+  await vscode.commands.executeCommand("codestudy.file.markReviewed", await fileNode(false));
+  assert.deepEqual((await store.load(reviewId)).readBy, { Tester: ["car.ts"] });
+  assert.deepEqual(await reviewRows(), ["reviewed:1"], "the file moved into the Reviewed folder");
+  const r1 = await store.load(reviewId);
+  await vscode.commands.executeCommand("codestudy.file.markUnreviewed", { kind: "reviewedGroup", review: r1, files: r1.files });
+  assert.deepEqual(await reviewRows(), ["file:car.ts"]);
+  console.log("ok - mark files as reviewed");
+
+  // 7g2. Study sessions: every finished answer was saved as a Markdown file in .codestudy/sessions. Reopening one
+  //      shows the same answer and its remaining section buttons, without running the AI; sessions trash and restore.
+  const sessions = await vscode.commands.executeCommand("codestudy._sessions");
+  const explained = sessions.find((s) => s.kind === "explain" && s.code?.name === "speed");
+  assert.ok(explained, `an explanation was saved: ${sessions.map((s) => s.title)}`);
+  const files = fs.readdirSync(require("node:path").join(repo, ".codestudy", "sessions"));
+  assert.ok(files.length >= sessions.length && files.every((f) => f.endsWith(".md")), `files: ${files}`);
+  const before = fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8");
+  await vscode.commands.executeCommand("codestudy.session.open", { kind: "session", session: explained });
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "done");
+  assert.match(answer.statusText, /^Saved study session/);
+  assert.match(answer.markdown, /Linear interpolation/);
+  assert.deepEqual(answer.actions, explained.remaining, "the section buttons not used yet come back");
+  assert.equal(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"), before, "reopening didn't run the AI");
+  // The review's own answers (Review with Claude, Review This File) sit inside the review, not in Study sessions.
+  const reviewAnswers = sessions.filter((s) => s.reviewId === reviewId && !s.trashed);
+  assert.ok(reviewAnswers.length >= 2 && reviewAnswers.every((s) => s.kind === "review"), `review answers: ${reviewAnswers.map((s) => s.title)}`);
+  assert.ok((await allReviewRows()).includes(`answers:${reviewAnswers.length}`), "shown in the review's Questions & AI reviews folder");
+  const standalone = sessions.filter((s) => !s.trashed && !s.reviewId).length;
+  assert.ok((await vscode.commands.executeCommand("codestudy._treeRoots")).includes(`group:sessions:${standalone}`), "not in Study sessions");
+  const sessionRow = { kind: "session", session: explained, trashed: false };
+  const count = async (folder) => Number((await vscode.commands.executeCommand("codestudy._treeRoots")).find((r) => r.startsWith(`group:${folder}:`)).split(":")[2]);
+  const inSessions = await count("sessions");
+  await vscode.commands.executeCommand("codestudy.session.trash", sessionRow);
+  assert.equal(await count("sessions"), inSessions - 1);
+  assert.equal(await count("trash"), 1, "the session is in the Trash");
+  await vscode.commands.executeCommand("codestudy.session.restore", { ...sessionRow, trashed: true });
+  assert.equal(await count("sessions"), inSessions);
+  console.log("ok - study sessions saved, reopened, trashed and restored");
+
+  // 7h. Licensing: personal is free and quiet; commercial without a key shows the status bar item; a bad key is
+  //     refused; a good key (checked against the stand-in licence server) licenses it and hides the item.
+  const licence = () => vscode.commands.executeCommand("codestudy._licence");
+  assert.equal((await licence()).use, undefined, "nobody has chosen yet");
+  await vscode.commands.executeCommand("codestudy._licenceSetUse", "personal");
+  assert.deepEqual(await licence(), { use: "personal", licensed: false, statusBar: "", info: undefined });
+  await vscode.commands.executeCommand("codestudy._licenceSetUse", "commercial");
+  assert.equal((await licence()).statusBar, "$(key) CodeStudy: unlicensed");
+  assert.equal(await vscode.commands.executeCommand("codestudy._licenceEnterKey", "WRONG-KEY"), false);
+  assert.equal((await licence()).licensed, false);
+  assert.equal(await vscode.commands.executeCommand("codestudy._licenceEnterKey", "GOOD-KEY"), true);
+  const licensed = await licence();
+  assert.equal(licensed.licensed, true);
+  assert.equal(licensed.statusBar, "", "the reminder goes away once licensed");
+  assert.equal(licensed.info.keyHint, "-KEY");
+  console.log("ok - personal and commercial licensing");
 
   // 8. A missing Claude Code shows the install help instead of failing silently.
   await vscode.workspace

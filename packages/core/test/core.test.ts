@@ -29,7 +29,8 @@ beforeAll(async () => {
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-describe("ReviewStore", () => {
+// Several git processes per test (clones, pushes, fetches); on Windows that can pass vitest's 5 s default.
+describe("ReviewStore", { timeout: 30000 }, () => {
   it("creates a review from a branch range and reads it back from git refs", async () => {
     const store = new ReviewStore(git);
     const review = await store.create({

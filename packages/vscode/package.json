@@ -4,7 +4,7 @@
   "description": "Crucible-style code review with AI understanding on top.",
   "version": "0.0.1",
   "publisher": "codestudy",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "vscode": "^1.95.0"
   },
@@ -38,13 +38,13 @@
       },
       {
         "command": "codestudy.compareRevisions",
-        "title": "Compare Revisions...",
+        "title": "🔀 Compare Revisions...",
         "category": "CodeStudy",
         "icon": "$(git-compare)"
       },
       {
         "command": "codestudy.blameLine",
-        "title": "Blame This Line",
+        "title": "👤 Blame This Line",
         "category": "CodeStudy",
         "icon": "$(git-commit)"
       },
@@ -96,25 +96,25 @@
       },
       {
         "command": "codestudy.claude.review",
-        "title": "Review with Claude",
+        "title": "✨ Review with Claude",
         "category": "CodeStudy",
         "icon": "$(sparkle)"
       },
       {
         "command": "codestudy.claude.ask",
-        "title": "Ask Claude about This Review",
+        "title": "💬 Ask Claude about This Review",
         "category": "CodeStudy",
         "icon": "$(comment-discussion)"
       },
       {
         "command": "codestudy.claude.explain",
-        "title": "Explain with Claude",
+        "title": "💡 Explain with Claude",
         "category": "CodeStudy",
         "icon": "$(sparkle)"
       },
       {
         "command": "codestudy.claude.whyLine",
-        "title": "Why Is This Line Like This?",
+        "title": "🕰 Why Is This Line Like This?",
         "category": "CodeStudy",
         "icon": "$(history)"
       },
@@ -126,27 +126,205 @@
       },
       {
         "command": "codestudy.claude.reviewFile",
-        "title": "Review This File with Claude",
+        "title": "🔍 Review This File with Claude",
         "category": "CodeStudy",
         "icon": "$(sparkle)"
       },
       {
         "category": "CodeStudy",
         "command": "codestudy.claude.explainLine",
-        "title": "Explain This Line with Claude",
+        "title": "📏 Explain This Line with Claude",
         "icon": "$(symbol-string)"
       },
       {
         "category": "CodeStudy",
         "command": "codestudy.claude.explainMethod",
-        "title": "Explain This Method with Claude",
+        "title": "🔧 Explain This Method with Claude",
         "icon": "$(symbol-method)"
       },
       {
         "category": "CodeStudy",
         "command": "codestudy.claude.explainClass",
-        "title": "Explain This Class with Claude",
+        "title": "🏛 Explain This Class with Claude",
         "icon": "$(symbol-class)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.review.track",
+        "title": "📌 Track",
+        "icon": "$(pin)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.review.untrack",
+        "title": "📌 Stop Tracking",
+        "icon": "$(pinned)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.review.trash",
+        "title": "🗑 Move to Trash",
+        "icon": "$(trash)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.review.restore",
+        "title": "♻ Restore from Trash",
+        "icon": "$(discard)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.review.delete",
+        "title": "❌ Delete Permanently",
+        "icon": "$(close)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.trash.empty",
+        "title": "🧹 Empty Trash",
+        "icon": "$(clear-all)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.review",
+        "title": "✨ Review with AI",
+        "icon": "$(sparkle)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.reviewFile",
+        "title": "🔍 Review This File with AI",
+        "icon": "$(sparkle)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.ask",
+        "title": "💬 Ask AI about This Review",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.explain",
+        "title": "💡 Explain with AI",
+        "icon": "$(sparkle)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.explainLine",
+        "title": "📏 Explain This Line with AI",
+        "icon": "$(symbol-string)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.explainMethod",
+        "title": "🔧 Explain This Method with AI",
+        "icon": "$(symbol-method)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.explainClass",
+        "title": "🏛 Explain This Class with AI",
+        "icon": "$(symbol-class)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.whyLine",
+        "title": "🕰 Why Is This Line Like This?",
+        "icon": "$(history)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.claude.playground",
+        "title": "🧪 Examples & Playground with Claude",
+        "icon": "$(beaker)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.playground",
+        "title": "🧪 Examples & Playground with AI",
+        "icon": "$(beaker)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.licence.enterKey",
+        "title": "Enter Licence Key",
+        "icon": "$(key)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.licence.buy",
+        "title": "Buy Commercial Licence",
+        "icon": "$(credit-card)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.licence.status",
+        "title": "Licence Status",
+        "icon": "$(verified)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.licence.chooseUse",
+        "title": "Choose Personal or Commercial Use"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.licence.remove",
+        "title": "Remove Licence Key"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.session.open",
+        "title": "📖 Open Study Session",
+        "icon": "$(book)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.session.rename",
+        "title": "✏ Rename",
+        "icon": "$(edit)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.session.trash",
+        "title": "🗑 Move to Trash",
+        "icon": "$(trash)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.session.restore",
+        "title": "♻ Restore from Trash",
+        "icon": "$(discard)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.session.delete",
+        "title": "❌ Delete Permanently",
+        "icon": "$(close)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.claude.plot",
+        "title": "📈 Plot with Claude",
+        "icon": "$(graph-line)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.plot",
+        "title": "📈 Plot with AI",
+        "icon": "$(graph-line)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.file.markReviewed",
+        "title": "✅ Mark as Reviewed",
+        "icon": "$(check)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.file.markUnreviewed",
+        "title": "↩ Mark as Not Reviewed",
+        "icon": "$(circle-large-outline)"
       }
     ],
     "viewsContainers": {
@@ -181,7 +359,12 @@
         },
         {
           "command": "codestudy.claude.review",
-          "when": "view == codestudy.reviews",
+          "when": "view == codestudy.reviews && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "codestudy.ai.review",
+          "when": "view == codestudy.reviews && config.codestudy.ai.provider != 'claudeCode'",
           "group": "navigation@2"
         },
         {
@@ -193,38 +376,188 @@
       "view/item/context": [
         {
           "command": "codestudy.claude.reviewFile",
-          "when": "view == codestudy.reviews && viewItem == file",
+          "when": "view == codestudy.reviews && viewItem =~ /^file/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "inline@1"
+        },
+        {
+          "command": "codestudy.ai.reviewFile",
+          "when": "view == codestudy.reviews && viewItem =~ /^file/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "inline@1"
         },
         {
           "command": "codestudy.compareRevisions",
-          "when": "view == codestudy.reviews && viewItem == file",
+          "when": "view == codestudy.reviews && viewItem =~ /^file/",
           "group": "inline@2"
         },
         {
           "command": "codestudy.claude.reviewFile",
-          "when": "view == codestudy.reviews && viewItem == file",
+          "when": "view == codestudy.reviews && viewItem =~ /^file/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "1_claude@1"
+        },
+        {
+          "command": "codestudy.ai.reviewFile",
+          "when": "view == codestudy.reviews && viewItem =~ /^file/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "1_claude@1"
         },
         {
           "command": "codestudy.compareRevisions",
-          "when": "view == codestudy.reviews && viewItem == file",
+          "when": "view == codestudy.reviews && viewItem =~ /^file/",
           "group": "2_nav@1"
         },
         {
           "command": "codestudy.claude.review",
-          "when": "view == codestudy.reviews && viewItem == review",
+          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "inline@1"
+        },
+        {
+          "command": "codestudy.ai.review",
+          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "inline@1"
         },
         {
           "command": "codestudy.claude.review",
-          "when": "view == codestudy.reviews && viewItem == review",
+          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "1_claude@1"
+        },
+        {
+          "command": "codestudy.ai.review",
+          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "1_claude@1"
         },
         {
           "command": "codestudy.claude.ask",
-          "when": "view == codestudy.reviews && viewItem == review",
+          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "1_claude@2"
+        },
+        {
+          "command": "codestudy.ai.ask",
+          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "group": "1_claude@2"
+        },
+        {
+          "command": "codestudy.review.track",
+          "when": "view == codestudy.reviews && viewItem == review.active",
+          "group": "inline@3"
+        },
+        {
+          "command": "codestudy.review.untrack",
+          "when": "view == codestudy.reviews && viewItem == review.tracked",
+          "group": "inline@3"
+        },
+        {
+          "command": "codestudy.review.trash",
+          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/",
+          "group": "inline@4"
+        },
+        {
+          "command": "codestudy.review.restore",
+          "when": "view == codestudy.reviews && viewItem == review.trash",
+          "group": "inline@1"
+        },
+        {
+          "command": "codestudy.review.delete",
+          "when": "view == codestudy.reviews && viewItem == review.trash",
+          "group": "inline@2"
+        },
+        {
+          "command": "codestudy.trash.empty",
+          "when": "view == codestudy.reviews && viewItem == group.trash",
+          "group": "inline@1"
+        },
+        {
+          "command": "codestudy.review.track",
+          "when": "view == codestudy.reviews && viewItem == review.active",
+          "group": "3_shelf@1"
+        },
+        {
+          "command": "codestudy.review.untrack",
+          "when": "view == codestudy.reviews && viewItem == review.tracked",
+          "group": "3_shelf@1"
+        },
+        {
+          "command": "codestudy.review.trash",
+          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/",
+          "group": "3_shelf@2"
+        },
+        {
+          "command": "codestudy.review.restore",
+          "when": "view == codestudy.reviews && viewItem == review.trash",
+          "group": "3_shelf@1"
+        },
+        {
+          "command": "codestudy.review.delete",
+          "when": "view == codestudy.reviews && viewItem == review.trash",
+          "group": "3_shelf@2"
+        },
+        {
+          "command": "codestudy.trash.empty",
+          "when": "view == codestudy.reviews && viewItem == group.trash",
+          "group": "3_shelf@1"
+        },
+        {
+          "command": "codestudy.session.trash",
+          "when": "view == codestudy.reviews && viewItem == session.active",
+          "group": "inline@1"
+        },
+        {
+          "command": "codestudy.session.restore",
+          "when": "view == codestudy.reviews && viewItem == session.trash",
+          "group": "inline@1"
+        },
+        {
+          "command": "codestudy.session.delete",
+          "when": "view == codestudy.reviews && viewItem == session.trash",
+          "group": "inline@2"
+        },
+        {
+          "command": "codestudy.session.open",
+          "when": "view == codestudy.reviews && viewItem =~ /^session./",
+          "group": "1_session@1"
+        },
+        {
+          "command": "codestudy.session.rename",
+          "when": "view == codestudy.reviews && viewItem =~ /^session./",
+          "group": "1_session@2"
+        },
+        {
+          "command": "codestudy.session.trash",
+          "when": "view == codestudy.reviews && viewItem == session.active",
+          "group": "3_shelf@1"
+        },
+        {
+          "command": "codestudy.session.restore",
+          "when": "view == codestudy.reviews && viewItem == session.trash",
+          "group": "3_shelf@1"
+        },
+        {
+          "command": "codestudy.session.delete",
+          "when": "view == codestudy.reviews && viewItem == session.trash",
+          "group": "3_shelf@2"
+        },
+        {
+          "command": "codestudy.file.markReviewed",
+          "when": "view == codestudy.reviews && viewItem == file",
+          "group": "inline@0"
+        },
+        {
+          "command": "codestudy.file.markUnreviewed",
+          "when": "view == codestudy.reviews && viewItem == file.reviewed",
+          "group": "inline@0"
+        },
+        {
+          "command": "codestudy.file.markUnreviewed",
+          "when": "view == codestudy.reviews && viewItem == reviewedGroup",
+          "group": "inline@0"
+        },
+        {
+          "command": "codestudy.file.markReviewed",
+          "when": "view == codestudy.reviews && viewItem == file",
+          "group": "0_mark@1"
+        },
+        {
+          "command": "codestudy.file.markUnreviewed",
+          "when": "view == codestudy.reviews && viewItem =~ /^(file.reviewed|reviewedGroup)$/",
+          "group": "0_mark@1"
         }
       ],
       "commandPalette": [
@@ -258,6 +591,134 @@
         },
         {
           "command": "codestudy.comment.dismiss",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.claude.review",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.claude.reviewFile",
+          "when": "config.codestudy.ai.provider == 'claudeCode' && resourceScheme == codestudy"
+        },
+        {
+          "command": "codestudy.claude.ask",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.claude.explain",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.claude.explainLine",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.claude.explainMethod",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.claude.explainClass",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.claude.whyLine",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.review",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.reviewFile",
+          "when": "config.codestudy.ai.provider != 'claudeCode' && resourceScheme == codestudy"
+        },
+        {
+          "command": "codestudy.ai.ask",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.explain",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.explainLine",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.explainMethod",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.explainClass",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.whyLine",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.review.track",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.review.untrack",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.review.trash",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.review.restore",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.review.delete",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.claude.playground",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.playground",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.session.open",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.session.rename",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.session.trash",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.session.restore",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.session.delete",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.claude.plot",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.plot",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.file.markReviewed",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.file.markUnreviewed",
           "when": "false"
         }
       ],
@@ -305,73 +766,270 @@
       "editor/context": [
         {
           "command": "codestudy.claude.explain",
-          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "0_codestudy@1"
+        },
+        {
+          "command": "codestudy.ai.explain",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "0_codestudy@1"
         },
         {
           "command": "codestudy.claude.explainMethod",
-          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "0_codestudy@2"
+        },
+        {
+          "command": "codestudy.ai.explainMethod",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "0_codestudy@2"
         },
         {
           "command": "codestudy.claude.explainClass",
-          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "0_codestudy@3"
+        },
+        {
+          "command": "codestudy.ai.explainClass",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "0_codestudy@3"
         },
         {
           "command": "codestudy.claude.explainLine",
-          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "0_codestudy@4"
         },
         {
-          "command": "codestudy.claude.whyLine",
-          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "command": "codestudy.ai.explainLine",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "group": "0_codestudy@4"
+        },
+        {
+          "command": "codestudy.claude.playground",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "0_codestudy@5"
         },
         {
-          "command": "codestudy.blameLine",
-          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "command": "codestudy.ai.playground",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "group": "0_codestudy@5"
+        },
+        {
+          "command": "codestudy.claude.plot",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "0_codestudy@6"
         },
         {
+          "command": "codestudy.ai.plot",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "group": "0_codestudy@6"
+        },
+        {
+          "command": "codestudy.claude.whyLine",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "0_codestudy@7"
+        },
+        {
+          "command": "codestudy.ai.whyLine",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "group": "0_codestudy@7"
+        },
+        {
+          "command": "codestudy.blameLine",
+          "when": "resourceScheme =~ /^(file|codestudy)$/",
+          "group": "0_codestudy@8"
+        },
+        {
           "command": "codestudy.claude.reviewFile",
-          "when": "resourceScheme == codestudy",
+          "when": "resourceScheme == codestudy && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "1_codestudyReview@1"
+        },
+        {
+          "command": "codestudy.ai.reviewFile",
+          "when": "resourceScheme == codestudy && config.codestudy.ai.provider != 'claudeCode'",
           "group": "1_codestudyReview@1"
         },
         {
           "command": "codestudy.claude.review",
-          "when": "resourceScheme == codestudy",
+          "when": "resourceScheme == codestudy && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "1_codestudyReview@2"
+        },
+        {
+          "command": "codestudy.ai.review",
+          "when": "resourceScheme == codestudy && config.codestudy.ai.provider != 'claudeCode'",
           "group": "1_codestudyReview@2"
         }
       ],
       "editor/title": [
         {
           "command": "codestudy.claude.explain",
-          "when": "resourceScheme == file || resourceScheme == codestudy",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "navigation@9"
+        },
+        {
+          "command": "codestudy.ai.explain",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "navigation@9"
         },
         {
           "command": "codestudy.claude.reviewFile",
-          "when": "resourceScheme == codestudy",
+          "when": "resourceScheme == codestudy && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "navigation@10"
+        },
+        {
+          "command": "codestudy.ai.reviewFile",
+          "when": "resourceScheme == codestudy && config.codestudy.ai.provider != 'claudeCode'",
           "group": "navigation@10"
         }
       ]
     },
-    "configuration": {
-      "title": "CodeStudy",
-      "properties": {
-        "codestudy.claudePath": {
-          "type": "string",
-          "default": "claude",
-          "markdownDescription": "The Claude Code executable that CodeStudy runs for **Review with Claude**, **Explain**, **Why is this line like this?** and **Ask**. Use a full path if `claude` is not on your PATH."
-        },
-        "codestudy.claudeModel": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "Model for CodeStudy runs (passed to Claude Code as `--model`). Leave empty to use the Claude Code default."
+    "configuration": [
+      {
+        "title": "AI",
+        "order": 1,
+        "properties": {
+          "codestudy.ai.provider": {
+            "type": "string",
+            "enum": [
+              "claudeCode",
+              "lmStudio"
+            ],
+            "enumItemLabels": [
+              "Claude Code",
+              "LM Studio (local models)"
+            ],
+            "enumDescriptions": [
+              "Your own Claude Code (the claude command-line tool), signed in with your Claude account.",
+              "A model running in LM Studio on this computer: free and private. Start LM Studio's server and load a model that supports tool use."
+            ],
+            "default": "claudeCode",
+            "order": 0,
+            "markdownDescription": "The AI that runs the AI commands (Review, Explain, Why is this line like this?, Ask, Playground). It gets the CodeStudy review tools and read-only access to your repository. With Claude Code the menus say \"…with Claude\"; otherwise \"…with AI\"."
+          },
+          "codestudy.ai.responseLength": {
+            "type": "string",
+            "enum": [
+              "brief",
+              "short",
+              "normal",
+              "detailed"
+            ],
+            "enumItemLabels": [
+              "Brief",
+              "Short",
+              "Normal",
+              "Detailed"
+            ],
+            "enumDescriptions": [
+              "A few sentences: only what is essential.",
+              "About half a screen, mostly short bullets.",
+              "The default.",
+              "Thorough: edge cases, assumptions and reasoning."
+            ],
+            "default": "normal",
+            "order": 1,
+            "markdownDescription": "How long AI answers are: explanations, sections, reviews and questions. Also set with the **Length** slider in the answer panel."
+          }
+        }
+      },
+      {
+        "title": "Claude Code",
+        "order": 2,
+        "properties": {
+          "codestudy.claudePath": {
+            "type": "string",
+            "default": "claude",
+            "markdownDescription": "The Claude Code executable, used when **AI Provider** is Claude Code. Use a full path if `claude` is not on your PATH.",
+            "order": 0
+          },
+          "codestudy.claudeModel": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Model for CodeStudy runs (passed to Claude Code as `--model`). Leave empty to use the Claude Code default.",
+            "order": 1
+          }
+        }
+      },
+      {
+        "title": "LM Studio",
+        "order": 3,
+        "properties": {
+          "codestudy.lmStudio.url": {
+            "type": "string",
+            "default": "http://localhost:1234/v1",
+            "order": 0,
+            "markdownDescription": "The address of LM Studio's server (Developer tab → Start Server), used when **AI Provider** is LM Studio."
+          },
+          "codestudy.lmStudio.model": {
+            "type": "string",
+            "default": "",
+            "order": 1,
+            "markdownDescription": "The model to use, as LM Studio names it. Empty uses the first model loaded in LM Studio. Pick one that supports tool use."
+          }
+        }
+      },
+      {
+        "title": "UI",
+        "order": 4,
+        "properties": {
+          "codestudy.ui.accentColor": {
+            "type": "string",
+            "enum": [
+              "purple",
+              "blue",
+              "green",
+              "orange",
+              "pink",
+              "teal",
+              "theme"
+            ],
+            "enumItemLabels": [
+              "Purple",
+              "Blue",
+              "Green",
+              "Orange",
+              "Pink",
+              "Teal",
+              "Follow my colour theme"
+            ],
+            "enumDescriptions": [
+              "Purple to pink (the default)",
+              "Blue to cyan",
+              "Green to lime",
+              "Orange to amber",
+              "Pink to rose",
+              "Teal to sky",
+              "The colour theme's own button and focus colours"
+            ],
+            "default": "purple",
+            "markdownDescription": "The accent colour of the answer panel and the Playground: buttons, badges, sliders and charts. Changes apply at once."
+          }
+        }
+      },
+      {
+        "title": "Study sessions",
+        "order": 5,
+        "properties": {
+          "codestudy.sessions.location": {
+            "type": "string",
+            "enum": [
+              "repo",
+              "private"
+            ],
+            "enumItemLabels": [
+              "In the repository",
+              "Private to me"
+            ],
+            "enumDescriptions": [
+              ".codestudy/sessions in the repository: readable Markdown you can commit and share (or add to .gitignore).",
+              "This workspace's private VS Code storage: never in git, only on this computer."
+            ],
+            "default": "repo",
+            "markdownDescription": "Where study sessions (saved AI answers) are kept. Each is a Markdown file, kept until you delete it from the Trash. Changing this shows the sessions in the new place; existing files aren't moved."
+          }
         }
       }
-    }
+    ]
   },
   "scripts": {
     "build": "tsc -p . --noEmit && node build.mjs",
@@ -381,6 +1039,7 @@
   },
   "dependencies": {
     "@codestudy/core": "0.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@vscode/markdown-it-katex": "^1.1.2",
     "katex": "^0.19.1",
     "markdown-it": "^15.0.3",

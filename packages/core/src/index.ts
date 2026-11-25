@@ -5,3 +5,4 @@ export * from "./store.js";
 export * from "./blame.js";
 export * from "./anchor.js";
 export * from "./threads.js";
+export * from "./shelf.js";

@@ -38,6 +38,42 @@ async function main() {
     result = "## UML\n```mermaid\nsequenceDiagram\n  Car->>Engine: speed()\n```\n- `car.ts:1` calls the engine";
   } else if (/only a "## Math" section/.test(prompt)) {
     result = "## Math\n$$v = 2$$";
+  } else if (/Build "Examples & Playground"/.test(prompt)) {
+    // A port that records its steps (lines 1-3 of car.ts), with a hang switch so the tests can check the time limit.
+    const spec = {
+      title: "Speed",
+      inputs: [
+        { name: "speed", label: "Speed", kind: "number", min: 0, max: 100, step: 1, default: 10 },
+        { name: "hang", label: "Hang", kind: "boolean", default: false },
+      ],
+      outputs: [{ name: "doubled", label: "Doubled" }],
+      code:
+        "function run(input) {\n  if (input.hang) while (true) {}\n  const trace = [{ line: 1, note: 'enter speed()', vars: { speed: input.speed } }];\n" +
+        "  const doubled = input.speed * 2;\n  trace.push({ line: 2, note: 'double it', vars: { doubled } });\n  return { doubled, trace };\n}",
+      examples: [
+        { name: "Slow", kind: "typical", description: "a gentle start", values: { speed: 10 }, expected: "doubled = 20" },
+        { name: "Fast", kind: "edge", description: "near the top", values: { speed: 90 }, expected: "doubled = 180" },
+      ],
+      notes: ["Ignores the engine"],
+    };
+    result = "```json\n" + JSON.stringify(spec, null, 2) + "\n```";
+  } else if (/Suggest what's worth plotting/.test(prompt)) {
+    const spec = {
+      title: "Speed curves",
+      inputs: [
+        { name: "speed", label: "Speed", kind: "number", min: 0, max: 100, step: 1, default: 10 },
+        { name: "boost", label: "Boost", kind: "boolean", default: false },
+        { name: "gain", label: "Gain", kind: "number", min: 1, max: 3, step: 0.5, default: 2 },
+      ],
+      outputs: [{ name: "doubled", label: "Doubled" }, { name: "squared", label: "Squared" }],
+      code: "function run(input) { const g = input.gain * (input.boost ? 2 : 1); return { doubled: input.speed * g, squared: input.speed * input.speed }; }",
+      plots: [
+        { title: "Doubled against speed, with and without boost", why: "boost doubles the slope", x: "speed", ys: ["doubled"], compare: "boost" },
+        { title: "Both outputs against speed", why: "linear vs quadratic", x: "speed", ys: ["doubled", "squared"] },
+      ],
+      notes: [],
+    };
+    result = "```json\n" + JSON.stringify(spec) + "\n```";
   } else if (review) {
     const r = JSON.parse(text(await call("get_review", { reviewId: review[1] })));
     const path = r.files[0].path;
@@ -50,7 +86,9 @@ async function main() {
     result = "Linear interpolation: $a + (b - a)\\,t$.";
   }
   await client.close();
-  emit({ type: "result", subtype: "success", is_error: false, result, duration_ms: 42 });
+  // Usage in Claude Code's shape: 1,000 input tokens (900 from the cache) and 100 output tokens per run.
+  const usage = { input_tokens: 50, cache_read_input_tokens: 900, cache_creation_input_tokens: 50, output_tokens: 100 };
+  emit({ type: "result", subtype: "success", is_error: false, result, duration_ms: 42, num_turns: 2, total_cost_usd: 0.012, usage });
 }
 
 main().catch((e) => {

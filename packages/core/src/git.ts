@@ -55,4 +55,9 @@ export class Git {
   async toplevel(): Promise<string> {
     return (await this.run(["rev-parse", "--show-toplevel"])).trim();
   }
+
+  /** `git config user.name`, or null if none is set. */
+  async userName(): Promise<string | null> {
+    return (await this.run(["config", "user.name"], { allowFailure: true }))?.trim() || null;
+  }
 }

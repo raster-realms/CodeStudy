@@ -1,0 +1,124 @@
+/* The answer panel (src/ai/panel/answerPanel.ts). Colours come from the VS Code theme. */
+
+
+/* Accent colours: set from the CodeStudy › UI › Accent Colour setting (purple until the extension sends one). */
+:root { --cs-a: #7c3aed; --cs-b: #db2777; --cs-solid: #a855f7; }
+body {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  padding: 0 24px 32px;
+  line-height: 1.55;
+  max-width: 900px;
+}
+
+/* Header: brand, spinner, status, length slider, Stop */
+header {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 0 8px;
+  background: var(--vscode-editor-background);
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+.brand {
+  width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; font-size: 11px;
+  background: linear-gradient(135deg, var(--cs-a), var(--cs-b));
+}
+#status { flex: 1; color: var(--vscode-descriptionForeground); }
+#status.error { color: var(--vscode-errorForeground); }
+.spinner {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--vscode-progressBar-background); border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.length { display: flex; align-items: center; gap: 6px; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
+.length input { width: 90px; accent-color: var(--cs-solid); }
+#lengthLabel { min-width: 4.5em; }
+
+button {
+  background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
+  border: none; padding: 4px 12px; border-radius: 2px; cursor: pointer;
+}
+button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+
+#usageBadge {
+  color: var(--vscode-descriptionForeground); font-size: 0.9em; text-decoration: none; white-space: nowrap;
+}
+#usageBadge:hover { color: var(--vscode-textLink-foreground); }
+
+/* Usage table */
+#usage { border-collapse: collapse; margin: 6px 0; font-size: 0.92em; }
+#usage th, #usage td { padding: 3px 12px 3px 0; text-align: right; }
+#usage th:first-child, #usage td:first-child { text-align: left; }
+#usage th { font-weight: 600; border-bottom: 1px solid var(--vscode-panel-border); }
+#usage tr.total td { font-weight: 600; border-top: 1px solid var(--vscode-panel-border); }
+#usageBox .note { font-size: 0.85em; margin: 4px 0 0; max-width: 640px; }
+
+/* Steps */
+details { margin: 12px 0; color: var(--vscode-descriptionForeground); }
+details ol { margin: 6px 0; padding-left: 22px; font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
+
+/* The answer */
+#answer h1, #answer h2, #answer h3 { border-bottom: 1px solid var(--vscode-panel-border); padding-bottom: 4px; }
+#answer code {
+  font-family: var(--vscode-editor-font-family);
+  background: var(--vscode-textCodeBlock-background); padding: 1px 4px; border-radius: 3px;
+}
+#answer pre { background: var(--vscode-textCodeBlock-background); padding: 10px 12px; overflow-x: auto; border-radius: 4px; }
+#answer pre code { background: none; padding: 0; }
+#answer table { border-collapse: collapse; }
+#answer td, #answer th { border: 1px solid var(--vscode-panel-border); padding: 4px 8px; }
+a { color: var(--vscode-textLink-foreground); }
+a.cite { text-decoration: none; }
+a.cite code { color: var(--vscode-textLink-foreground); }
+.katex-display { overflow-x: auto; overflow-y: hidden; }
+pre.mermaid { background: none; text-align: center; overflow-x: auto; }
+
+/* Blocks (webview/blocks/): each has a toolbar that shows on hover */
+.block { position: relative; }
+.block-tools {
+  position: absolute; top: 4px; right: 4px; z-index: 2; display: none; gap: 2px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-panel-border); border-radius: 4px; padding: 2px;
+}
+.block:hover .block-tools, .block-tools:focus-within { display: flex; }
+.block-tools button { padding: 1px 7px; font-size: 1em; background: transparent; }
+.block-tools button:hover { background: var(--vscode-toolbar-hoverBackground, var(--vscode-button-secondaryHoverBackground)); }
+.block-lang {
+  position: absolute; top: 6px; left: 10px; font-size: 0.75em; color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family);
+}
+.block-code pre { padding-top: 22px !important; }
+.block-formula, .block-diagram { padding: 4px 0; }
+
+/* Diagrams and display formulas open in the close-up view (webview/zoom.js) */
+#answer pre.mermaid[data-processed] svg, #answer .katex-display { cursor: zoom-in; }
+#zoom {
+  position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+  background: var(--vscode-editor-background);
+}
+#zoom[hidden] { display: none; }
+.zoom-bar {
+  display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+.zoom-bar .zoom-level { flex: 1; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
+.zoom-stage { flex: 1; overflow: hidden; position: relative; cursor: grab; }
+.zoom-stage:active { cursor: grabbing; }
+.zoom-content { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.zoom-content svg { max-width: none !important; height: auto; }
+.zoom-content .katex-display { margin: 0; font-size: 1.6em; }
+
+/* Section buttons under the answer */
+#actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 8px; }
+#actions:empty { display: none; }
+#actions button.more {
+  padding: 7px 14px; border-radius: 16px; font-size: 0.95em; color: #fff; font-weight: 600;
+  background: linear-gradient(135deg, var(--cs-a), var(--cs-b)); box-shadow: 0 1px 6px color-mix(in srgb, var(--cs-a) 35%, transparent);
+  transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+}
+#actions button.more:hover { transform: translateY(-1px); box-shadow: 0 3px 12px color-mix(in srgb, var(--cs-b) 45%, transparent); filter: brightness(1.08); }
+#actions button.more:disabled { opacity: 0.45; cursor: default; transform: none; box-shadow: none; }

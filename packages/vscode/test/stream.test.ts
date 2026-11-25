@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { StreamParser, describeTool } from "../src/claude/stream.js";
+import { StreamParser, describeTool } from "../src/ai/providers/claudeStream.js";
 
 const lines = [
   { type: "system", subtype: "init", mcp_servers: [{ name: "codestudy", status: "connected" }] },
@@ -13,7 +13,17 @@ const lines = [
     },
   },
   { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "1", is_error: true, content: "boom" }] } },
-  { type: "result", subtype: "success", is_error: false, result: "# Summary", duration_ms: 1200 },
+  {
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    result: "# Summary",
+    duration_ms: 1200,
+    num_turns: 3,
+    total_cost_usd: 0.1328,
+    usage: { input_tokens: 2, cache_creation_input_tokens: 15907, cache_read_input_tokens: 27359, output_tokens: 4 },
+    modelUsage: { "claude-opus-5-5": {} },
+  },
 ].map((o) => JSON.stringify(o));
 
 describe("StreamParser", () => {
@@ -26,7 +36,21 @@ describe("StreamParser", () => {
       { kind: "text", text: "Let me look." },
       { kind: "tool", name: "mcp__codestudy__get_diff", input: { reviewId: "cr-1", path: "car.ts" } },
       { kind: "toolError", text: "boom" },
-      { kind: "result", ok: true, text: "# Summary", durationMs: 1200 },
+      {
+        kind: "result",
+        ok: true,
+        text: "# Summary",
+        durationMs: 1200,
+        usage: {
+          inputTokens: 2,
+          cacheReadTokens: 27359,
+          cacheWriteTokens: 15907,
+          outputTokens: 4,
+          costUsd: 0.1328,
+          turns: 3,
+          models: ["claude-opus-5-5"],
+        },
+      },
     ]);
   });
 

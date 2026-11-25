@@ -1,0 +1,58 @@
+/**
+ * A saved study session: one Markdown file per AI answer panel. The first line is a hidden HTML comment with the
+ * session's details as JSON (GitHub and editors don't show it); the rest is the answer, readable anywhere.
+ * No VS Code imports.
+ */
+import type { CodeSelection } from "../ai/explain/prompts.js";
+import type { AiUsage } from "../ai/providers/provider.js";
+
+export interface SessionMeta {
+  id: string;
+  title: string;
+  /** What made it: "explain", "review", "why", "ask", "playground". */
+  kind: string;
+  created: string;
+  updated: string;
+  ai: string;
+  trashed?: boolean;
+  /** For explanations: the code, so the remaining section buttons still work after reopening. */
+  code?: CodeSelection;
+  /** The review a review answer (Review with Claude, Ask) belongs to; it shows inside that review in the sidebar. */
+  reviewId?: string;
+  /** Section buttons not used yet. */
+  remaining?: string[];
+  usage: { title: string; usage: AiUsage }[];
+}
+
+export interface Session {
+  meta: SessionMeta;
+  /** The answer, as the panel shows it. */
+  markdown: string;
+}
+
+const MARKER = "codestudy-session";
+
+export function formatSession({ meta, markdown }: Session): string {
+  // "--" can't appear inside an HTML comment; JSON never needs it unescaped.
+  const json = JSON.stringify(meta).replace(/--/g, "-\\u002d");
+  return `<!-- ${MARKER} ${json} -->\n# ${meta.title}\n\n${markdown.trim()}\n`;
+}
+
+/** Reads a session file, or undefined when it isn't one. */
+export function parseSession(text: string): Session | undefined {
+  const m = new RegExp(`^<!-- ${MARKER} (\\{.*\\}) -->\\r?\\n# [^\\n]*\\r?\\n\\r?\\n?`).exec(text);
+  if (!m) return undefined;
+  try {
+    const meta = JSON.parse(m[1]) as SessionMeta;
+    if (typeof meta.id !== "string" || typeof meta.title !== "string") return undefined;
+    return { meta: { ...meta, usage: Array.isArray(meta.usage) ? meta.usage : [] }, markdown: text.slice(m[0].length).trimEnd() };
+  } catch {
+    return undefined;
+  }
+}
+
+/** "2026-11-25-explain-speed-a1b2c3.md": date, title and id, so files sort by date and stay unique. */
+export function sessionFileName(meta: SessionMeta): string {
+  const slug = meta.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "session";
+  return `${meta.created.slice(0, 10)}-${slug}-${meta.id.slice(-6)}.md`;
+}

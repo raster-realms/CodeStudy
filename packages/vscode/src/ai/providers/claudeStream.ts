@@ -1,13 +1,31 @@
 /** Parses Claude Code's `--output-format stream-json` output (one JSON object per line). No VS Code imports. */
+import type { AiUsage } from "./provider.js";
 
 export type ClaudeEvent =
   | { kind: "init"; mcpConnected: boolean; mcpStatus: string }
   | { kind: "text"; text: string }
   | { kind: "tool"; name: string; input: Record<string, unknown> }
   | { kind: "toolError"; text: string }
-  | { kind: "result"; ok: boolean; text: string; durationMs?: number };
+  | { kind: "result"; ok: boolean; text: string; durationMs?: number; usage?: AiUsage };
 
 type Json = Record<string, any>;
+
+const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+/** The result message's token counts, cost and models. */
+function parseUsage(msg: Json): AiUsage | undefined {
+  const u = msg.usage as Json | undefined;
+  if (!u) return undefined;
+  return {
+    inputTokens: count(u.input_tokens),
+    cacheReadTokens: count(u.cache_read_input_tokens),
+    cacheWriteTokens: count(u.cache_creation_input_tokens),
+    outputTokens: count(u.output_tokens),
+    costUsd: typeof msg.total_cost_usd === "number" ? msg.total_cost_usd : undefined,
+    turns: typeof msg.num_turns === "number" ? msg.num_turns : undefined,
+    models: msg.modelUsage && typeof msg.modelUsage === "object" ? Object.keys(msg.modelUsage) : undefined,
+  };
+}
 
 export class StreamParser {
   private buffer = "";
@@ -64,6 +82,7 @@ export function parseLine(line: string): ClaudeEvent[] {
           ok: msg.subtype === "success" && !msg.is_error,
           text: typeof msg.result === "string" ? msg.result : "",
           durationMs: typeof msg.duration_ms === "number" ? msg.duration_ms : undefined,
+          usage: parseUsage(msg),
         },
       ];
     default:

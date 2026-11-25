@@ -6,6 +6,9 @@ import type { Review, ReviewTarget } from "./types.js";
 export const REVIEW_REF_PREFIX = "refs/codestudy/reviews/";
 const REVIEW_FILE = "review.json";
 
+/** The review's last commit: the right side of its diffs. */
+export const headOf = (review: Review): string => review.revisions[review.revisions.length - 1].sha;
+
 /**
  * Reviews live in git itself: each review is a ref pointing at a commit chain whose tree holds review.json.
  * Every save is a new commit, so a review keeps its own edit history and syncs with plain push/fetch.
@@ -89,12 +92,23 @@ export class ReviewStore {
 
   /** Fall back to a neutral identity if the repo has no user configured, so creating a review never fails on that. */
   private async identityEnv(): Promise<Record<string, string>> {
-    const name = (await this.git.run(["config", "user.name"], { allowFailure: true }))?.trim();
+    const name = await this.git.userName();
     const email = (await this.git.run(["config", "user.email"], { allowFailure: true }))?.trim();
     const env: Record<string, string> = {};
     if (!name) env.GIT_AUTHOR_NAME = env.GIT_COMMITTER_NAME = "codestudy";
     if (!email) env.GIT_AUTHOR_EMAIL = env.GIT_COMMITTER_EMAIL = "codestudy@localhost";
     return env;
+  }
+
+  /**
+   * Delete a review for good: removes its ref, so the review and its edit history are gone from this repository
+   * (git may keep the objects until its next garbage collection). Copies already pushed to a remote stay there.
+   */
+  async delete(id: string): Promise<void> {
+    const ref = REVIEW_REF_PREFIX + id;
+    const exists = await this.git.run(["rev-parse", "--verify", "--quiet", ref], { allowFailure: true });
+    if (!exists) throw new Error(`Review ${id} not found`);
+    await this.git.run(["update-ref", "-d", ref]);
   }
 
   async push(remote = "origin"): Promise<void> {

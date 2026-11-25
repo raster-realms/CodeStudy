@@ -86,6 +86,21 @@ If `claude --version` says the command isn't found, find the program (`where cla
 The Claude Desktop app ships its own copy of Claude Code, but that copy isn't on your PATH and isn't signed in for
 use outside the app. Install the command-line tool as above.
 
+### Or: a local model with LM Studio
+
+You can run the AI features on a model on your own computer instead: free, private, and offline.
+
+1. Install [LM Studio](https://lmstudio.ai), download a model, and load it. Pick one that supports **tool use**
+   (LM Studio marks these); a coding model with a large context works best.
+2. In LM Studio's **Developer** tab, click **Start Server** (it runs on `http://localhost:1234` by default).
+3. In VS Code: **Settings → CodeStudy › AI › AI Provider → LM Studio**. Optionally set **LM Studio Model**; empty
+   uses the first model loaded. If the server runs elsewhere, set **LM Studio URL**.
+
+The menus then say "Explain with AI", "Review with AI" and so on. The model gets the same review tools and read-only
+access to your repository as Claude (CodeStudy runs the tool calls for it). Answers depend a lot on the model: small
+models are fast but less reliable, especially for reviews, UML and Playgrounds. The 🪙 usage shows tokens; there's no
+cost. A model without tool support still answers, from the code in the question alone.
+
 ## 3. Ideas you need to know
 
 **Review.** A named set of changes to look at, with its own id like `cr-1a2b3c4d`. A review has:
@@ -142,10 +157,58 @@ icon tells you where the review stands:
 Hover a review row for the ✨ Review with Claude button, and its tooltip for the commit list and summary.
 Right-click it for **Review with Claude** and **Ask Claude about This Review**.
 
-**File rows** (expand a review) show the file's status and its open and resolved thread counts. Click a file to open
-its diff. Hover for ✨ **Review This File with Claude** and **Compare Revisions…**.
+**File rows** (expand a review) show the file's change type, **how many comments it has** (💬 3) and how many of its
+threads are still open. Click a file to open its diff. Hover for ✅ **Mark as Reviewed**, ✨ **Review This File with
+Claude** and **Compare Revisions…**.
+
+**Reviewed files.** ✅ **Mark as Reviewed** moves a file into a **✓ Reviewed** folder at the bottom of its review, so
+the files you still have to look at stay on top. The review row shows your progress ("3/10 reviewed"). **Mark as Not
+Reviewed** (on the file, or on the whole Reviewed folder) brings files back. Marks are personal: they're stored per git
+user name, so they don't change anyone else's view. Select several files to mark them together.
 
 When the repository has no reviews yet, the sidebar shows buttons to create one.
+
+### Tracking and the trash
+
+Hover a review row for two more buttons, also in its right-click menu:
+
+| Button | Does |
+|---|---|
+| 📌 Track / Stop Tracking | Pins the review into a **Tracking** group at the top of the list |
+| 🗑 Move to Trash | Moves it into a collapsed **Trash** group at the bottom |
+
+The sidebar works like a mailbox: four folders, always shown, each with its count: **📌 Tracking**, **📋 Reviews**,
+**📚 Study sessions** and **🗑 Trash**.
+
+**Study sessions:** every finished AI answer is saved automatically as a Markdown file and kept until you delete it
+from the Trash. Answers about a review (**Review with Claude**, **Review This File**, **Ask about This Review**) are
+listed inside that review, in its **💬 Questions & AI reviews** folder; answers about code (Explain, Examples &
+Playground, Plot, Why) are listed under **📚 Study sessions**. If a review is deleted, its answers move to Study
+sessions. Click one to reopen it with its diagrams, formulas,
+token usage and the section buttons you hadn't used yet, without running the AI again. Right-click: **Rename**,
+**Move to Trash**; in the Trash, **Restore** or **Delete Permanently**. The setting **CodeStudy › Study sessions ›
+Location** decides where the files live: `.codestudy/sessions/` in the repository (commit them, or add the folder to
+`.gitignore`), or private VS Code storage.
+
+- **Tracking is personal.** It's stored per git user name (`git config user.name`), so pinning a review doesn't
+  change anyone else's list.
+- **The trash is shared.** A review in the trash is in the trash for everyone who fetches it. It keeps all its
+  comments, and the Claude commands skip it.
+
+In the **Trash** group:
+
+| Button | Does |
+|---|---|
+| ↺ Restore from Trash | Puts the review back in the main list |
+| ✕ Delete Permanently | Deletes the review and its history from this repository, after you confirm |
+| Empty Trash (on the Trash group) | Deletes everything in the trash permanently, after you confirm |
+
+Only reviews already in the trash can be deleted, so nothing is lost by one mis-click.
+
+Select several reviews with `Ctrl`/`Shift`+click to track, trash, restore or delete them together.
+
+> Deleting removes the review from your repository only. If you had pushed it, the copy on the remote stays, and the
+> next fetch brings it back. Delete it there too: `git push origin :refs/codestudy/reviews/<id>`.
 
 ## 5. Creating a review
 
@@ -253,8 +316,10 @@ at a high level. Under it are buttons:
 
 | Button | Adds |
 |---|---|
+| 📝 Pseudocode | The logic as plain, language-neutral pseudocode (IF / FOR EACH / RETURN), keeping the code's own names, then a note on anything it simplifies |
 | 🧮 Math | The algorithm step by step, its formulas in LaTeX with each symbol mapped to a variable, complexity and invariants. If there's no real math, it says so and gives the steps and complexity |
-| 🧪 Examples | 3 to 5 cases (typical, edge, failure), each with its inputs, a numbered trace through the code, and the result |
+| 🧪 Examples & Playground | Opens worked examples you can load, tweak and step through like a debugger (see below) |
+| 📈 Plot | Opens the Plotter with Claude's suggestions of what's worth plotting (see below) |
 | 📍 Where it's used | The call sites found with a search, each as a clickable `path:line` with why it's called there |
 | 🧩 UML diagram | For a class: a class diagram of its fields, methods, base classes and the classes it talks to. For a method: a sequence diagram of what it calls and what calls it. Drawn with Mermaid, followed by a few notes |
 
@@ -267,6 +332,58 @@ explanation, with no buttons.
 
 Very large classes (over about 12,000 characters) aren't pasted into the prompt; Claude is told the line range and
 reads it itself.
+
+### Examples & Playground: step through worked examples
+
+Click **🧪 Examples & Playground** under an explanation, or right-click inside a method → **Examples & Playground with
+Claude**.
+
+Claude writes a small JavaScript copy ("port") of the code that records each step it takes, plus 3 to 5 worked
+examples. A panel opens beside the answer:
+
+- **Examples** as cards: typical, edge and failure cases, each with what it shows and the expected result. Click one
+  to load it (the first is loaded for you).
+- **Inputs:** sliders for numbers, checkboxes for true/false, dropdowns for choices, with realistic ranges from the
+  code. Change any of them; the outputs and the steps update at once.
+- **Outputs** of the current run.
+- **Step through:** ⏮ ◀ ▶ ⏭, the step slider, or the ← → keys. For each step you see:
+  - the original code with an **▶ arrow on the current line**, that line highlighted;
+  - **inline values**, like a debugger: each line that has run shows the values it set (`d = 4000`), faintly, after
+    the code;
+  - a **note** on what the line does;
+  - the **variables** so far, with the ones this step changed highlighted.
+- **Step in editor:** tick it to mirror the stepping into your real source file: the current line highlighted with
+  an arrow in the gutter, and the values as faint text after each executed line. Untick it to clear them.
+- **What the port simplifies** and **the port's source**, with a link to the original code, so you can check they
+  match.
+
+**It's a simulation.** The panel runs Claude's copy, not your code. Pure, math-like code (physics, interpolation,
+scoring, steering) ports well. Where the code depends on things a copy can't have (engine calls, global game state),
+Claude turns them into inputs with sensible defaults and lists them under "What the port simplifies".
+
+**It's safe.** The copy runs in a sealed-off worker: it can't reach VS Code, your files or the network. If one run
+takes longer than a second (for example an endless loop), it's stopped and the panel says so; change an input to
+try again.
+
+If the code can't be run like this (nothing an input would change), Claude says why instead of opening the panel.
+The answer panel keeps the list of examples, so a saved study session still documents them.
+
+### Plot: see what the code computes
+
+Right-click inside a method → **📈 Plot with Claude**, or click **📈 Plot** under an explanation.
+
+Claude looks at the code and **suggests 2 to 5 plots worth seeing**, each with a one-line reason ("shows the peak and
+the slide-off after it"). The Plotter opens beside the answer:
+
+- **Suggested plots** on the left; click one to draw it.
+- **The chart:** one or more outputs against a number input over its range. A suggestion can draw **one curve per
+  option** of a setting (per surface, with and without boost).
+- **Other inputs** as sliders below the chart; move one and the curves redraw.
+- **Hover** the chart for a crosshair with each curve's value at that point.
+- **📌 Keep curve** freezes the current curves (dashed) so you can compare after moving a slider; **Clear kept**
+  removes them.
+
+It uses the same kind of sealed-off JavaScript copy as the Playground, with the same caveats.
 
 ## 10. Why is this line like this?
 
@@ -305,6 +422,28 @@ Every Claude command opens an answer panel beside your code, with a sparkle on i
 - **When done:** the answer as rendered markdown, with math (KaTeX) and diagrams (Mermaid). The steps fold away.
 - **Code references** written as `path:line` are links: click one to open the file at that line.
 - **Stop** ends the Claude run. Closing the panel also stops it.
+- **Length** slider (in the header): Brief, Short, Normal or Detailed. It sets how long the *next* answers are,
+  including the section buttons in this panel, and it's the same as the **Response Length** setting. Brief is a few
+  sentences; Detailed covers edge cases and reasoning. Shorter answers are also cheaper.
+- **🪙 Tokens** (in the header): how many tokens this panel's runs used, and what that would cost at API prices.
+  Click it, or open **Usage** under the steps, for one row per run (the explanation, then each section): input
+  tokens, how much of the input came from the prompt cache, output tokens and cost. Most of the input is Claude
+  Code's own instructions and tool list (roughly 40,000 tokens per run), mostly served from the cache. On a Claude
+  subscription the cost isn't billed; it counts toward your plan's limits.
+- **Close-up view:** click any diagram or display formula to open it full screen. Zoom with the mouse wheel or
+  **+** / **−**, drag to pan, **Fit** (or `0`) to reset, **✕** (or `Esc`) to close.
+- **Block toolbars:** an answer is made of blocks (text, formulas, diagrams, code). Hover a block for its buttons:
+  - **Diagram:** ⤢ close-up · ⬇ save as SVG · ⧉ copy the Mermaid source
+  - **Formula:** ⤢ close-up · ⧉ copy the LaTeX
+  - **Code** (pseudocode, examples): ⧉ copy
+- **Colours:** the panel's accent colour (buttons, badges, sliders) is set by **CodeStudy › UI › Accent Colour**.
+- **Export…** (in the header, once there's an answer): saves the whole study session (the explanation, every
+  section, diagrams, formulas and token usage) as:
+  - **Markdown (.md):** diagrams stay as Mermaid and formulas as LaTeX, so it renders on GitHub and in most editors.
+  - **Web page (.html):** diagrams already drawn; opens in any browser (it loads the math font from the web).
+  - **Diagrams (.svg):** each diagram as its own file, for docs and slides.
+
+  You choose the folder; it starts in `docs/codestudy/` when that exists, else the repository root.
 
 Each command opens its own panel, so you can keep several answers open side by side.
 
@@ -368,7 +507,7 @@ Then ask things like "list the CodeStudy reviews", "review CodeStudy review cr-1
 
 | Tool | What it does |
 |---|---|
-| `list_reviews` | The reviews in the repository: id, title, state, size |
+| `list_reviews` | The reviews in the repository: id, title, state, size. Leaves out the trash unless asked (`includeTrash`) |
 | `get_review` | One review: target, base, commits, files, comment threads |
 | `get_diff` | Unified diff of one file in a review (or between two revisions) |
 | `get_file` | A file's full content at any revision |
@@ -377,12 +516,32 @@ Then ask things like "list the CodeStudy reviews", "review CodeStudy review cr-1
 | `add_comment` | Add a comment on a line range; it's stored as an AI suggestion |
 | `set_review_summary` | Set a review's markdown summary |
 
+### Licence: personal or commercial
+
+CodeStudy is **free for personal use**. Commercial use (at a company, or for any paid work) needs a **one-time $20
+licence** per person. Every feature works either way; nothing is locked. Details: `COMMERCIAL.md` in the repository.
+
+- **On first start** CodeStudy asks once: **Personal (free)** or **Commercial**. Personal ends the matter.
+- **Commercial without a licence** shows a small **🔑 CodeStudy: unlicensed** item in the status bar, and at most
+  once a week a reminder with **Buy Licence** and **Enter Licence Key**.
+- **Enter Licence Key** (Ctrl+Shift+P → **CodeStudy: Enter Licence Key**): paste the key from your purchase email.
+  It's checked once, online, with the licence shop (Lemon Squeezy). Only the key and an anonymous id for this
+  installation are sent, never your code or name. Afterwards CodeStudy works offline. The key is kept in VS Code's
+  secure storage.
+- **CodeStudy: Licence Status** shows what you have, and lets you change between personal and commercial or remove
+  the key. **Choose Personal or Commercial Use** and **Buy Commercial Licence** are in the command palette too.
+
 ## 16. Settings
 
 Open **Settings** and search for `CodeStudy`.
 
 | Setting | Default | What it does |
 |---|---|---|
+| `codestudy.ui.accentColor` | Purple | The accent colour of the answer panel, the Playground and the Plotter: Purple, Blue, Green, Orange, Pink, Teal, or Follow my colour theme. Applies at once |
+| `codestudy.ai.responseLength` | Normal | How long AI answers are: Brief (a few sentences), Short, Normal or Detailed. Also the **Length** slider in the answer panel |
+| `codestudy.ai.provider` | Claude Code | Which AI runs the AI commands: **Claude Code** or **LM Studio** (a local model). The menus follow it: with Claude Code they say "Review with Claude", "Explain with Claude"…; with LM Studio, "Review with AI", "Explain with AI"… |
+| `codestudy.lmStudio.url` | `http://localhost:1234/v1` | LM Studio's server address |
+| `codestudy.lmStudio.model` | *(empty)* | The LM Studio model to use; empty uses the first one loaded |
 | `codestudy.claudePath` | `claude` | The Claude Code program to run. Use a full path if `claude` isn't on your PATH |
 | `codestudy.claudeModel` | *(empty)* | The model for CodeStudy's Claude runs, passed as `--model`. Empty uses your Claude Code default. Set a faster model for quick explanations or a stronger one for reviews |
 
@@ -397,17 +556,23 @@ Open **Settings** and search for `CodeStudy`.
 | Ask Claude about This Review | review right-click | | | |
 | Explain with Claude | | ✓ | ✨ editor | |
 | Explain This Method / Class / Line with Claude | | ✓ | | |
+| Examples & Playground with Claude, Plot with Claude | | ✓ | | |
+| Mark as Reviewed / Not Reviewed | ✅ file row, right-click | | | |
 | Why Is This Line Like This? | | ✓ | | |
 | Blame This Line | | ✓ | | |
 | Compare Revisions… | file row, right-click | | | |
 | Refresh | ⟳ title | | | |
+| Track / Stop Tracking, Move to Trash | 📌 🗑 review row, right-click | | | |
+| Restore from Trash, Delete Permanently | ↺ ✕ review row in Trash, right-click | | | |
+| Empty Trash | Trash group | | | |
 | Add Comment, Reply | | | | ✓ |
 | Change Type, Resolve, Reopen | | | | thread header |
 | Accept / Dismiss Suggestion | | | | on Claude's comments |
 
 All of them are also in the command palette under **CodeStudy:**, except the comment actions, which need a thread.
 
-VS Code doesn't show icons in right-click menus; the icons appear on hover buttons and title bars.
+VS Code doesn't draw command icons in right-click menus, so CodeStudy's commands carry an emoji in their names
+instead (💡 Explain, 🧪 Examples & Playground, 📈 Plot, 👤 Blame, 🗑 Move to Trash…). The same names show in the command palette.
 
 ## 18. What Claude can and can't do
 

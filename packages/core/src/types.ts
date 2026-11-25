@@ -74,4 +74,9 @@ export interface Review {
   summary?: string;
   /** reviewer -> paths they marked as read. */
   readBy: Record<string, string[]>;
+  /** In the trash: hidden from the main list until restored or deleted. */
+  trashed?: boolean;
+  trashedAt?: string;
+  /** People (git user names) who pinned this review to the top of their list. */
+  trackedBy?: string[];
 }
