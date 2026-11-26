@@ -447,23 +447,6 @@ exports.run = async function run() {
   await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playground"))?.outputs?.doubled === 20, "the new Playground to run");
   console.log("ok - an old text-only Playground section is made live");
 
-  // 7h. Licensing: personal is free and quiet; commercial without a key shows the status bar item; a bad key is
-  //     refused; a good key (checked against the stand-in licence server) licenses it and hides the item.
-  const licence = () => vscode.commands.executeCommand("codestudy._licence");
-  assert.equal((await licence()).use, undefined, "nobody has chosen yet");
-  await vscode.commands.executeCommand("codestudy._licenceSetUse", "personal");
-  assert.deepEqual(await licence(), { use: "personal", licensed: false, statusBar: "", info: undefined });
-  await vscode.commands.executeCommand("codestudy._licenceSetUse", "commercial");
-  assert.equal((await licence()).statusBar, "$(key) CodeStudy: unlicensed");
-  assert.equal(await vscode.commands.executeCommand("codestudy._licenceEnterKey", "WRONG-KEY"), false);
-  assert.equal((await licence()).licensed, false);
-  assert.equal(await vscode.commands.executeCommand("codestudy._licenceEnterKey", "GOOD-KEY"), true);
-  const licensed = await licence();
-  assert.equal(licensed.licensed, true);
-  assert.equal(licensed.statusBar, "", "the reminder goes away once licensed");
-  assert.equal(licensed.info.keyHint, "-KEY");
-  console.log("ok - personal and commercial licensing");
-
   // 8. A missing Claude Code shows the install help instead of failing silently.
   await vscode.workspace
     .getConfiguration("codestudy")

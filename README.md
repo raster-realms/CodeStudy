@@ -299,6 +299,5 @@ code --install-extension packages/vscode/codestudy.vsix
 
 ## License
 
-**Free for personal use.** Commercial use (at a company, or for paid work) needs a **one-time $20 licence** per
-person. It never expires, covers all future versions, and includes every feature. See [COMMERCIAL.md](COMMERCIAL.md)
-and the full terms in [LICENSE](LICENSE).
+**Free for everyone**, for personal and commercial use, under the [MIT License](LICENSE). Every feature is
+included; there's nothing to buy, no licence key, and nothing locked.

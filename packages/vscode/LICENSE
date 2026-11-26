@@ -1,40 +1,21 @@
-CodeStudy License 1.0
+MIT License
 
-Copyright (c) 2026 Vladislav Ivanov. All rights not granted below are reserved.
+Copyright (c) 2026 Vladislav Ivanov
 
-"CodeStudy" means the software in this repository and any version of it published by the copyright holder,
-including its source code, compiled packages, documentation, prompts and media.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-1. Personal and non-commercial use is free.
-   You may use, copy and modify CodeStudy free of charge for personal and non-commercial purposes, including
-   learning, hobby projects, education, academic research, and open-source projects you are not paid to work on.
-   Schools and non-profit organisations may use it free of charge for non-commercial work.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-2. Commercial use requires a paid licence.
-   Commercial use means using CodeStudy by or on behalf of a company or other organisation operating for profit,
-   or for any work you are paid for, including employment, freelance and contract work. Each person who uses
-   CodeStudy for commercial work needs their own commercial licence (one licence per person, also called a seat).
-   A commercial licence is a one-time purchase. It does not expire, and it covers every version of CodeStudy
-   released under this license. See COMMERCIAL.md for how to buy one.
-
-3. You may not:
-   a. sell, rent, sublicense or redistribute CodeStudy or a modified version of it, except sharing unmodified
-      copies for free under this same license;
-   b. use CodeStudy's source code, prompts or other material to create, train or offer a product or service that
-      competes with CodeStudy;
-   c. remove or change this license, copyright notices or licence checks in CodeStudy.
-
-4. Your work stays yours.
-   Code reviews, comments, explanations, exports and other material you create with CodeStudy belong to you.
-
-5. Ending.
-   If you break this license, your rights under it end automatically. If you fix the breach within 30 days of
-   being told about it, your rights are restored.
-
-6. No warranty.
-   CodeStudy is provided "as is", without warranty of any kind, express or implied, including fitness for a
-   particular purpose. To the extent allowed by law, the copyright holder is not liable for any damages arising
-   from its use. Answers produced by AI tools through CodeStudy may be wrong; check them before relying on them.
-
-Questions about licensing, including volume or site licences: contact the copyright holder through the project's
-repository.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

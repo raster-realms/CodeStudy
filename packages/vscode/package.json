@@ -4,7 +4,7 @@
   "description": "Crucible-style code review with AI understanding on top.",
   "version": "0.0.1",
   "publisher": "codestudy",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.95.0"
   },
@@ -243,34 +243,6 @@
         "command": "codestudy.ai.playground",
         "title": "🧪 Examples & Playground with AI",
         "icon": "$(beaker)"
-      },
-      {
-        "category": "CodeStudy",
-        "command": "codestudy.licence.enterKey",
-        "title": "Enter Licence Key",
-        "icon": "$(key)"
-      },
-      {
-        "category": "CodeStudy",
-        "command": "codestudy.licence.buy",
-        "title": "Buy Commercial Licence",
-        "icon": "$(credit-card)"
-      },
-      {
-        "category": "CodeStudy",
-        "command": "codestudy.licence.status",
-        "title": "Licence Status",
-        "icon": "$(verified)"
-      },
-      {
-        "category": "CodeStudy",
-        "command": "codestudy.licence.chooseUse",
-        "title": "Choose Personal or Commercial Use"
-      },
-      {
-        "category": "CodeStudy",
-        "command": "codestudy.licence.remove",
-        "title": "Remove Licence Key"
       },
       {
         "category": "CodeStudy",

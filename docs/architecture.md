@@ -85,7 +85,6 @@ packages/
         sessionStore.ts  reading and writing them, in the repo or private storage
         sessionItem.ts   a session's sidebar row
         commands.ts      Rename, Trash, Restore, Delete
-      licensing/         config.ts · lemonSqueezy.ts (pure) · licence.ts
       ai/
         index.ts         registers every AI command (+ provider-neutral twins, Open session, test hooks)
         runner.ts        AiRunner: runs the chosen provider into an answer panel, saves the session
@@ -563,22 +562,9 @@ section buttons still shown, token usage).
   answer and usage, and, for an explanation, `offerSections()` offers the buttons not used yet. Using one runs the AI
   and updates the same file.
 
-## Licensing
+## Licence
 
-`src/licensing/`. Free for personal use, a one-time licence for commercial use (terms in `LICENSE`, buying in
-`COMMERCIAL.md`). Nothing is ever locked; the code only asks and reminds.
-
-- `config.ts`: the shop's checkout URL and product id (empty until the Lemon Squeezy store exists; with no product id
-  any Lemon Squeezy key for the store is accepted, so set it before selling), the API base (overridable with
-  `CODESTUDY_LICENSE_API` for the tests), the price and the reminder interval.
-- `lemonSqueezy.ts` (pure, unit-tested): `activateKey()` posts the key and an anonymous install id to
-  `/v1/licenses/activate`; `interpretActivation()` accepts only an activated, active key for the configured product
-  and turns everything else (including network errors) into a readable reason.
-- `licence.ts`: `Licensing` keeps the chosen use (`personal` | `commercial`) and the licence details in
-  `globalState`, the key itself in `context.secrets`, and a status bar item shown only for commercial use without a
-  licence. `greet()` on startup asks the use once, and reminds an unlicensed commercial user at most every
-  `REMINDER_DAYS`. Commands: Enter Licence Key, Buy Commercial Licence, Licence Status, Choose Personal or Commercial
-  Use, Remove Licence Key. The key is checked once at entry; there's no recurring check, so it works offline.
+MIT (`LICENSE`, also packed into the extension). CodeStudy is free for everyone; there's no licensing code.
 
 ## Testing
 
@@ -613,16 +599,15 @@ with one review holding two AI suggestions. The suite checks, through the real c
    highlighted; a single line gets no buttons; response length reaches the prompt; Review This File comments without
    touching the summary; the "…with AI" twins work; LM Studio runs a local model with both kinds of tools.
 8. The sidebar: the four folders and their counts; track, trash, restore; mark files reviewed and back; study
-   sessions saved, reopened without running the AI, trashed and restored. Licensing: personal, commercial, bad and
-   good keys.
+   sessions saved, reopened without running the AI, trashed and restored.
 9. A missing Claude Code shows install help.
 
 Claude is replaced by `test/fake-claude.cjs` (via `codestudy.claudePath`), which reads the prompt, connects to the
 MCP server from the `--mcp-config` the extension wrote, makes real tool calls, prints stream-json, and logs its
 arguments and prompt for the assertions. Hidden commands (`codestudy._renderedThreads`, `_treeRoots`,
 `_reviewRows`, `_lastAnswer`, `_answerAction`, `_exportAnswer`, `_playground`, `_playgroundSet`, `_playgroundStep`, `_plot`,
-`_plotChoose`, `_sessions`, `_licence`…) let the suite see and drive the UI. `runTest.mjs` also starts stand-ins for
-the Lemon Squeezy licence API and LM Studio's server.
+`_plotChoose`, `_sessions`…) let the suite see and drive the UI. `runTest.mjs` also starts a stand-in for
+LM Studio's server.
 
 Close any VS Code that is in the middle of an update before running the integration tests; the installer's lock
 blocks a second instance.

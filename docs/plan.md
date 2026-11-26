@@ -57,8 +57,8 @@ Facts (call sites, relationships, blame) come from analysis and git, never inven
 
 ## Phase 5: launch and Pro (week 15+)
 
-- Free: reviews, comments, MCP, blame, explanations
-- Pro (Lemon Squeezy license key): real traces, architecture diff, history views, team features
+- Everything free and open source (MIT); support by donation
+- Next: real traces, architecture diff, history views, team features
 - Landing page, demo video, Show HN / r/vscode / r/gamedev; later a JetBrains plugin
 
 ## Known gaps in the current code

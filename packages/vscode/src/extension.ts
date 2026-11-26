@@ -2,7 +2,6 @@ import * as vscode from "vscode";
 import type { Review } from "@codestudy/core";
 import { registerAiCommands } from "./ai/index.js";
 import { ReviewComments } from "./comments/reviewComments.js";
-import { Licensing } from "./licensing/licence.js";
 import { blameCommands } from "./reviews/blame.js";
 import { createCommands } from "./reviews/create.js";
 import { diffCommands } from "./reviews/diff.js";
@@ -12,7 +11,7 @@ import { ReviewTree } from "./reviews/tree.js";
 import { sessionCommands } from "./sessions/commands.js";
 import { SessionStore } from "./sessions/sessionStore.js";
 
-/** Wires the features together. Each feature lives in its own folder: reviews/, comments/, sessions/, ai/, licensing/. */
+/** Wires the features together. Each feature lives in its own folder: reviews/, comments/, sessions/, ai/. */
 export function activate(context: vscode.ExtensionContext) {
   const sessions = new SessionStore(context);
   const tree = new ReviewTree(sessions);
@@ -33,10 +32,8 @@ export function activate(context: vscode.ExtensionContext) {
   watcher.onDidDelete(refreshEverything);
 
   registerAiCommands(context, refreshEverything, sessions);
-  const licensing = new Licensing(context);
   context.subscriptions.push(
     sessions,
-    licensing,
     comments,
     watcher,
     vscode.window.createTreeView("codestudy.reviews", { treeDataProvider: tree, canSelectMany: true, showCollapseAll: true }),

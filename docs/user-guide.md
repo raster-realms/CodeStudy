@@ -548,19 +548,10 @@ Then ask things like "list the CodeStudy reviews", "review CodeStudy review cr-1
 | `add_comment` | Add a comment on a line range; it's stored as an AI suggestion |
 | `set_review_summary` | Set a review's markdown summary |
 
-### Licence: personal or commercial
+### Licence
 
-CodeStudy is **free for personal use**. Commercial use (at a company, or for any paid work) needs a **one-time $20
-licence** per person. Every feature works either way; nothing is locked. Details: `COMMERCIAL.md` in the repository.
-
-- **Commercial without a licence** shows a small **🔑 CodeStudy: unlicensed** item in the status bar, and at most
-  once a week a reminder with **Buy Licence** and **Enter Licence Key**.
-- **Enter Licence Key** (Ctrl+Shift+P → **CodeStudy: Enter Licence Key**): paste the key from your purchase email.
-  It's checked once, online, with the licence shop (Lemon Squeezy). Only the key and an anonymous id for this
-  installation are sent, never your code or name. Afterwards CodeStudy works offline. The key is kept in VS Code's
-  secure storage.
-- **CodeStudy: Licence Status** shows what you have, and lets you change between personal and commercial or remove
-  the key. **Choose Personal or Commercial Use** and **Buy Commercial Licence** are in the command palette too.
+CodeStudy is free for everyone, for personal and commercial use, under the MIT License (`LICENSE` in the
+repository). There's nothing to buy, no licence key, and nothing locked.
 
 ## 16. Settings
 
