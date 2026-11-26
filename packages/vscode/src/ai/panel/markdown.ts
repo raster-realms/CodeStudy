@@ -33,5 +33,8 @@ const md = createMarkdown();
 
 export const renderMarkdown = (markdown: string): string => md.render(markdown);
 
+/** The answer's tokens, parsed exactly as it's drawn (for finding its sections). */
+export const parseMarkdown = (markdown: string) => md.parse(markdown, {});
+
 /** The answer as blocks (see blocks.ts), each already rendered. */
 export const renderBlocks = (markdown: string): Block[] => toBlocks(md, markdown);

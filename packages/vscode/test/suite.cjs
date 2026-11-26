@@ -145,7 +145,7 @@ exports.run = async function run() {
   assert.match(answer.markdown, /^Linear interpolation[\s\S]*## Math/);
   assert.deepEqual(answer.actions, ["playground", "plot", "used", "uml"], "used buttons go away");
   // Token usage: three runs so far (explanation, Pseudocode, Math), 1,000 in / 100 out each in the stand-in.
-  assert.equal(answer.usage.badge, "🪙 3.3k tokens · $0.04");
+  assert.equal(answer.usage.badge, "Σ 3.3k tokens · $0.04");
   // (A selection has no method name, so the first run is titled by its first line.)
   assert.deepEqual(answer.usage.rows.map((r) => r.title), ["Explain: export function speed() {", "📝 Pseudocode", "🧮 Math"]);
   assert.deepEqual(answer.usage.total, { title: "Total", input: "3k", cached: "90%", output: "300", cost: "$0.04" });
@@ -174,11 +174,13 @@ exports.run = async function run() {
   fs.rmSync(outDir, { recursive: true, force: true });
   console.log("ok - export as Markdown, web page and SVG");
 
-  // 7b2. Examples & Playground: the answer lists the examples (not the JSON); the first example loads, the port runs
-  //      in its worker and records steps to step through. Moving a control recomputes; a hanging port is stopped.
+  // 7b2. Examples & Playground, live in the answer as a section of its own (not the JSON): the first example loads,
+  //      the port runs in its worker and records steps to step through. Moving a control recomputes; a hanging port
+  //      is stopped.
   await vscode.commands.executeCommand("codestudy._answerAction", "playground");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  assert.match(answer.markdown, /## 🧪 Examples & Playground\nOpened \*\*Speed\*\*[\s\S]*- \*\*Slow\*\* \(typical\): a gentle start → doubled = 20/);
+  assert.match(answer.markdown, /## 🧪 Examples & Playground: Speed\n/);
+  assert.equal(answer.blocks.at(-1), "tool", "the Playground is drawn in the answer");
   assert.doesNotMatch(answer.markdown, /```json/, "the spec isn't shown as JSON");
   assert.ok(!answer.actions.includes("playground"), "the button goes away once used");
   const playground = () => vscode.commands.executeCommand("codestudy._playground");
@@ -186,9 +188,32 @@ exports.run = async function run() {
   await outputIs(20); // the first example, "Slow"
   let pg = await playground();
   assert.deepEqual(pg.examples, ["Slow", "Fast"]);
-  assert.equal(pg.steps, 2, "two recorded steps");
+  assert.equal(pg.steps, 3, "three recorded steps");
+  assert.equal(await vscode.commands.executeCommand("codestudy._playgroundEditorStep"), undefined, "the editor isn't touched until you step");
   await vscode.commands.executeCommand("codestudy._playgroundStep", 1);
   await waitFor(async () => (await playground())?.line === 2, "step 2 to be on line 2");
+  // Stepping happens in the real file: car.ts is shown, on line 2.
+  await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playgroundEditorStep"))?.line === 2, "the editor to show step 2");
+  const editorStep = await vscode.commands.executeCommand("codestudy._playgroundEditorStep");
+  assert.match(editorStep.editor ?? "", /\/car\.ts$/, `shown in car.ts: ${JSON.stringify(editorStep)}`);
+  assert.ok(vscode.window.visibleTextEditors.some((e) => e.document.uri.path.endsWith("/car.ts")), "car.ts is visible");
+  // Debugger moves: step 2 is inside a call (depth 1). Over skips it, Out leaves it, To cursor runs to the cursor's line.
+  const move = async (go, index, why) => {
+    await vscode.commands.executeCommand("codestudy._playgroundMove", go);
+    await waitFor(async () => (await playground())?.step === index, `${why} (step ${index + 1})`);
+  };
+  pg = await playground();
+  assert.deepEqual(pg.stack, ["double", "speed"], "the call stack, innermost first");
+  await move("first", 0, "back to the start");
+  await move("over", 2, "Over skips the call");
+  await move("back", 1, "Back");
+  await move("out", 2, "Out returns to the caller");
+  await move("into", 2, "Into stops at the last step");
+  const carEditor = vscode.window.visibleTextEditors.find((e) => e.document.uri.path.endsWith("/car.ts"));
+  carEditor.selection = new vscode.Selection(1, 0, 1, 0); // the cursor on line 2
+  await move("cursor", 1, "To cursor runs to line 2");
+  await move("stop", 1, "Stop keeps the step");
+  await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playgroundEditorStep")) === undefined, "Stop to clear the editor");
   await vscode.commands.executeCommand("codestudy._playgroundSet", "speed", 30);
   await outputIs(60);
   await vscode.commands.executeCommand("codestudy._playgroundSet", "hang", true);
@@ -200,8 +225,11 @@ exports.run = async function run() {
   // 7b3. Plot: the AI suggests plots; the Plotter draws the first (one curve per boost value) and switches to another.
   await vscode.commands.executeCommand("codestudy._answerAction", "plot");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  assert.match(answer.markdown, /## 📈 Plot\nOpened \*\*Speed curves\*\* beside this answer with 2 suggested plot/);
+  assert.match(answer.markdown, /## 📈 Plot: Speed curves\n2 suggested plot/);
   const plotState = () => vscode.commands.executeCommand("codestudy._plot");
+  await waitFor(async () => (await plotState())?.suggestions?.length === 2, "the Plotter to start");
+  assert.equal((await plotState()).points, 0, "nothing is drawn until a plot is picked");
+  await vscode.commands.executeCommand("codestudy._plotChoose", 0);
   await waitFor(async () => (await plotState())?.points === 120, "the first plot to draw");
   let pl = await plotState();
   assert.deepEqual(pl.series, ["Doubled · Boost false", "Doubled · Boost true"]);
@@ -211,6 +239,44 @@ exports.run = async function run() {
   pl = await plotState();
   assert.deepEqual(pl.series, ["Doubled", "Squared"]);
   console.log("ok - Plot: suggestions drawn and switched");
+
+  // 7b4. The tools are sections of the answer and stay live: another section afterwards doesn't redraw or reset the
+  //      Playground (the same one, still answering its controls), and exports show them in writing.
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.deepEqual(answer.tools, ["Speed", "Speed curves"]);
+  assert.equal(answer.blocks.filter((b) => b === "tool").length, 2);
+  const mounted = (await playground()).mounted;
+  await vscode.commands.executeCommand("codestudy._answerAction", "used");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "done");
+  await vscode.commands.executeCommand("codestudy._playgroundSet", "speed", 7);
+  await outputIs(14);
+  assert.equal((await playground()).mounted, mounted, "the same Playground, not a redrawn one");
+  const toolDir = fs.mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "cs-tools-"));
+  const [toolMd] = await vscode.commands.executeCommand("codestudy._exportAnswer", "markdown", toolDir);
+  const exportedMd = fs.readFileSync(toolMd, "utf8");
+  assert.match(exportedMd, /- \*\*Slow\*\* \(typical\): a gentle start → doubled = 20/, "the export lists the examples");
+  assert.doesNotMatch(exportedMd, /codestudy-tool/);
+  fs.rmSync(toolDir, { recursive: true, force: true });
+  console.log("ok - tools stay live as sections of the answer");
+
+  // 7b5. Each section has a prompt: the answer goes at the end of that section, in its kind of study; in a Playground
+  //      section it builds another live Playground there. The tools around keep running.
+  const sectionsBefore = answer.markdown.match(/^## .*/gm);
+  const mathIndex = sectionsBefore.indexOf("## Math");
+  await vscode.commands.executeCommand("codestudy._answerAsk", mathIndex, "why two?");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.match(answer.markdown, /## Math\n[\s\S]*### why two\?\nMore about Math: \$\$w = 3\$\$\n\n## /, "answered at the end of the Math section");
+  assert.deepEqual(answer.markdown.match(/^## .*/gm), sectionsBefore, "no new sections");
+  const askLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  assert.match(askLog.prompt, /The section is "Math"[\s\S]*\$\$v = 2\$\$/, "the prompt quotes the section");
+  const pgIndex = sectionsBefore.findIndex((h) => h.startsWith("## 🧪"));
+  await vscode.commands.executeCommand("codestudy._answerAsk", pgIndex, "with negative speeds");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.deepEqual(answer.tools, ["Speed", "Speed curves", "Speed"], "a second Playground");
+  assert.match(answer.markdown, /### with negative speeds\n[^\n]*\n\n<!-- codestudy-tool 2 -->\n\n## 📈 Plot/, "inside the Playground section");
+  assert.equal((await vscode.commands.executeCommand("codestudy._plot")).plot, "Both outputs against speed", "the Plotter kept its plot");
+  console.log("ok - section prompts answer inside their section");
 
   // 7c. No selection: the method around the cursor is found (braces here, no language server), selected, explained.
   let ed = await vscode.window.showTextDocument(doc);
@@ -281,7 +347,7 @@ exports.run = async function run() {
   assert.equal(answer.status, "done", `${answer.statusText}\n${answer.markdown}`);
   assert.equal(answer.markdown, "Local answer. Tools worked: true.");
   assert.deepEqual(answer.steps, ["Reading car.ts", "Reading car.ts at HEAD"]);
-  assert.equal(answer.usage.badge, "🪙 1.1k tokens", "tokens counted, no cost for a local model");
+  assert.equal(answer.usage.badge, "Σ 1.1k tokens", "tokens counted, no cost for a local model");
   await cfg.update("ai.provider", undefined, vscode.ConfigurationTarget.Global);
   console.log("ok - LM Studio: local model with CodeStudy's tools");
 
@@ -340,6 +406,14 @@ exports.run = async function run() {
   assert.match(answer.markdown, /Linear interpolation/);
   assert.deepEqual(answer.actions, explained.remaining, "the section buttons not used yet come back");
   assert.equal(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"), before, "reopening didn't run the AI");
+  // A session with tools has them live again, from the saved spec.
+  const withTools = sessions.find((s) => s.tools?.length);
+  assert.ok(withTools, "the tools were saved with the session");
+  await vscode.commands.executeCommand("codestudy.session.open", { kind: "session", session: withTools });
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.deepEqual(answer.tools, ["Speed", "Speed curves", "Speed"], "every live tool comes back, the follow-up one too");
+  await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playground"))?.outputs?.doubled === 20, "the saved Playground to run");
+  assert.equal(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"), before, "still no AI run");
   // The review's own answers (Review with Claude, Review This File) sit inside the review, not in Study sessions.
   const reviewAnswers = sessions.filter((s) => s.reviewId === reviewId && !s.trashed);
   assert.ok(reviewAnswers.length >= 2 && reviewAnswers.every((s) => s.kind === "review"), `review answers: ${reviewAnswers.map((s) => s.title)}`);
@@ -355,6 +429,23 @@ exports.run = async function run() {
   await vscode.commands.executeCommand("codestudy.session.restore", { ...sessionRow, trashed: true });
   assert.equal(await count("sessions"), inSessions);
   console.log("ok - study sessions saved, reopened, trashed and restored");
+
+  // 7g3. A session saved before the tools were live has its Playground section as text only. Reopened, that section
+  //      offers "Make it live", which builds the live Playground inside it.
+  const oldMeta = { ...explained, id: "s-00000000old0", title: "Explain: old", remaining: [], tools: undefined, reviewId: undefined };
+  const oldText = "One paragraph.\n\n## 🧪 Examples & Playground\nOpened **Speed** beside this answer.\n\n- **Slow**: a gentle start\n\n## Math\n$$v = 2$$";
+  const oldJson = JSON.stringify(oldMeta).replace(/--/g, "-\\u002d");
+  fs.writeFileSync(require("node:path").join(repo, ".codestudy", "sessions", "2026-01-01-explain-old-0old0.md"), `<!-- codestudy-session ${oldJson} -->\n# Explain: old\n\n${oldText}\n`);
+  await vscode.commands.executeCommand("codestudy._sessions"); // the store finds the new file
+  await vscode.commands.executeCommand("codestudy.session.open", { kind: "session", session: { id: oldMeta.id } });
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.deepEqual(answer.tools, [], "saved as text only");
+  await vscode.commands.executeCommand("codestudy._answerAsk", 0, "", true);
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.deepEqual(answer.tools, ["Speed"], "the live Playground is built");
+  assert.match(answer.markdown, /## 🧪 Examples & Playground\n[\s\S]*<!-- codestudy-tool 0 -->\n\n## Math/, "inside the old section");
+  await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playground"))?.outputs?.doubled === 20, "the new Playground to run");
+  console.log("ok - an old text-only Playground section is made live");
 
   // 7h. Licensing: personal is free and quiet; commercial without a key shows the status bar item; a bad key is
   //     refused; a good key (checked against the stand-in licence server) licenses it and hides the item.

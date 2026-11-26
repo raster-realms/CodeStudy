@@ -3,22 +3,33 @@ import { randomBytes } from "node:crypto";
 import { RESPONSE_LENGTHS, lengthLabel } from "../length.js";
 import { ACCENT_SETTING, LENGTH_SETTING, currentAccent, currentLength, setLength } from "../settings.js";
 import type { AiUsage } from "../providers/provider.js";
-import type { Session } from "../../sessions/sessionFile.js";
+import type { Session, ToolLink } from "../../sessions/sessionFile.js";
 import type { CodeSelection } from "../explain/prompts.js";
 import type { SessionExport } from "./exportFormats.js";
 import { exportSession, saveDiagram, writeExport, type ExportFormat, type RenderedAnswer } from "./exportSession.js";
 import { renderBlocks } from "./markdown.js";
+import { insertIntoSection, sectionText, sectionsOf, toolKindOfHeading } from "./sections.js";
+import { ToolHost, type ToolMessage } from "./toolHost.js";
 import { usageView, type UsageEntry } from "./usage.js";
 
 type PanelStatus = "running" | "done" | "error" | "stopped";
 
-/** The page's scripts, in load order: the block registry, one module per block kind, the close-up view, the page. */
+/**
+ * The page's scripts, in load order: the block registry, one module per block kind, the live tools (with their
+ * helpers) and their block, the close-up view, the page.
+ */
 const BLOCK_SCRIPTS = [
   "webview/blocks/registry.js",
   "webview/blocks/text.js",
   "webview/blocks/diagram.js",
   "webview/blocks/formula.js",
   "webview/blocks/code.js",
+  "webview/shared/ui.js",
+  "webview/shared/port.js",
+  "webview/shared/chart.js",
+  "webview/tools/playground.js",
+  "webview/tools/plot.js",
+  "webview/blocks/tool.js",
   "webview/zoom.js",
   "webview/answer.js",
 ];
@@ -37,6 +48,8 @@ type PageMessage =
   | { type: "saveSvg"; svg: string }
   | { type: "open"; target: string }
   | { type: "action"; id: string }
+  | { type: "ask"; section: number; question: string; makeLive?: boolean }
+  | ToolMessage
   | { type: "length"; length: number }
   | { type: "rendered"; diagrams: number };
 
@@ -49,6 +62,8 @@ export class AnswerPanel {
   private steps: string[] = [];
   private markdown = "";
   private actions: PanelAction[] = [];
+  /** The Playgrounds and Plotters drawn as sections of this answer. They keep working while other sections run. */
+  private readonly tools: ToolHost;
   /** Tokens per run in this panel: the first answer, then each section. */
   private usage: UsageEntry[] = [];
   private status: PanelStatus = "running";
@@ -63,6 +78,9 @@ export class AnswerPanel {
   /** Set by whoever runs the AI into this panel: the Stop button, and the buttons under the answer. */
   onStop: () => void = () => {};
   onAction: (id: string) => void | Promise<void> = () => {};
+  /** A question typed into a section's prompt box: `section` is its number among the answer's sections. */
+  onAsk: (section: number, question: string, makeLive: boolean) => void | Promise<void> = () => {};
+
   /** The AI that wrote the answer, e.g. "Claude Code" (shown in exports). */
   aiName = "AI";
 
@@ -81,6 +99,7 @@ export class AnswerPanel {
     sessionId = `s-${randomBytes(6).toString("hex")}`,
   ) {
     this.sessionId = sessionId;
+    this.tools = new ToolHost(extensionUri, (index, call, args) => void this.panel.webview.postMessage({ type: "toolCall", index, call, args }));
     const roots = ["webview", "dist/katex", "dist/mermaid"].map((p) => vscode.Uri.joinPath(extensionUri, ...p.split("/")));
     this.panel = vscode.window.createWebviewPanel("codestudy.answer", title, vscode.ViewColumn.Beside, {
       enableScripts: true,
@@ -98,6 +117,7 @@ export class AnswerPanel {
     this.panel.onDidDispose(() => {
       this.disposed = true;
       configWatch.dispose();
+      this.tools.dispose();
       if (this.status === "running") this.onStop();
     });
   }
@@ -107,7 +127,7 @@ export class AnswerPanel {
     const { status, statusText, markdown, diagrams } = this;
     const usage = usageView(this.usage);
     const blocks = renderBlocks(markdown).map((b) => b.kind);
-    return { status, statusText, markdown, diagrams, steps: [...this.steps], actions: this.actions.map((a) => a.id), usage, blocks };
+    return { status, statusText, markdown, diagrams, steps: [...this.steps], actions: this.actions.map((a) => a.id), tools: (this.tools.saved ?? []).map((t) => t.label), usage, blocks };
   }
 
   addStep(text: string) {
@@ -132,6 +152,53 @@ export class AnswerPanel {
     this.schedule();
   }
 
+  /** Adds `markdown` at the end of section `index` (see sections.ts), e.g. the answer to that section's prompt. */
+  insertInSection(index: number, markdown: string) {
+    this.markdown = insertIntoSection(this.markdown, index, markdown);
+    this.schedule();
+  }
+
+  /**
+   * Section `index`: its heading, what it says, and the kind of tool it's for: from its live tool, or, for a
+   * Playground or Plot section saved as text only (before tools were live), from its heading.
+   */
+  section(index: number): { heading: string; text: string; toolKind?: string; live: boolean } | undefined {
+    const s = sectionsOf(this.markdown)[index];
+    if (!s) return undefined;
+    const text = sectionText(this.markdown, s);
+    const marker = /^<!-- codestudy-tool (\d+) -->$/m.exec(text);
+    const live = marker ? this.tools.kindOf(Number(marker[1])) : undefined;
+    return { heading: s.heading, text, toolKind: live ?? toolKindOfHeading(s.heading), live: !!live };
+  }
+
+  /** Clicks a section's prompt, or its Make it live button, as the user would (used by the integration tests). */
+  ask(section: number, question: string, makeLive = false) {
+    return this.onAsk(section, question, makeLive);
+  }
+
+  /** Adds a live tool, at the end of section `section` if given, else at the end of the answer. */
+  addTool(tool: ToolLink, section?: number) {
+    const marker = this.tools.add(tool);
+    if (section === undefined) this.appendMarkdown(marker);
+    else this.insertInSection(section, marker);
+  }
+
+  /** What the latest tool of `kind` last reported (used by the integration tests). */
+  toolState(kind: string) {
+    return this.tools.latest(kind)?.state;
+  }
+
+  /** The last Playground step shown in the editor, and the file it was shown in (used by the integration tests). */
+  get lastStep() {
+    return this.tools.lastStep;
+  }
+
+  /** Calls the latest tool of `kind`, e.g. "set" a control or "goto" a step, as if the user did (integration tests). */
+  callTool(kind: string, call: string, args: unknown[]) {
+    const tool = this.tools.latest(kind);
+    if (tool) void this.panel.webview.postMessage({ type: "toolCall", index: tool.index, call, args });
+  }
+
   setActions(actions: PanelAction[]) {
     this.actions = actions;
     this.schedule();
@@ -143,8 +210,9 @@ export class AnswerPanel {
     this.schedule();
   }
 
+  /** Brings the answer forward, unless it's already showing (then nothing moves). */
   reveal() {
-    this.panel.reveal(undefined, true);
+    if (!this.panel.visible) this.panel.reveal(undefined, true);
   }
 
   /** Export… without the dialogs: writes `format` into `folder` (used by the integration tests). */
@@ -166,6 +234,7 @@ export class AnswerPanel {
         code: this.code,
         reviewId: this.reviewId,
         remaining: this.actions.map((a) => a.id),
+        tools: this.tools.saved,
         usage: this.usage,
       },
       markdown: this.markdown,
@@ -177,12 +246,13 @@ export class AnswerPanel {
     Object.assign(this, { kind: meta.kind, created: meta.created, code: meta.code, reviewId: meta.reviewId, aiName: meta.ai });
     this.markdown = markdown;
     this.usage = [...meta.usage];
+    this.tools.restore(meta.tools);
     this.setStatus("done", `Saved study session · ${meta.updated.slice(0, 10)}`);
   }
 
   private session(): SessionExport {
     const { rows, total } = usageView(this.usage);
-    return { title: this.title, ai: this.aiName, date: new Date(), markdown: this.markdown, usage: { rows, total } };
+    return { title: this.title, ai: this.aiName, date: new Date(), markdown: this.tools.expand(this.markdown), usage: { rows, total } };
   }
 
   /** Asks the page for the answer as drawn (diagrams are SVG only there). */
@@ -216,6 +286,14 @@ export class AnswerPanel {
       case "action":
         if (this.status !== "running") void this.onAction(m.id);
         return;
+      case "ask":
+        if (this.status !== "running" && (m.question.trim() || m.makeLive)) void this.onAsk(m.section, m.question.trim(), !!m.makeLive);
+        return;
+      case "toolState":
+      case "toolStep":
+      case "toolStepOff":
+      case "toolCursor":
+        return this.tools.receive(m);
       case "length":
         if (RESPONSE_LENGTHS[m.length]) void setLength(RESPONSE_LENGTHS[m.length]);
         return;
@@ -243,6 +321,7 @@ export class AnswerPanel {
       blocks: renderBlocks(this.markdown),
       accent: currentAccent(),
       actions: this.actions,
+      tools: this.tools.view(),
       length: RESPONSE_LENGTHS.indexOf(currentLength()),
       lengthLabels: RESPONSE_LENGTHS.map(lengthLabel),
       usage: usageView(this.usage),
@@ -254,7 +333,7 @@ export class AnswerPanel {
     const web = this.panel.webview;
     const asset = (path: string) => web.asWebviewUri(vscode.Uri.joinPath(extensionUri, ...path.split("/")));
     const nonce = randomBytes(16).toString("base64");
-    const csp = `default-src 'none'; style-src ${web.cspSource} 'unsafe-inline'; font-src ${web.cspSource}; img-src ${web.cspSource} https: data:; script-src 'nonce-${nonce}';`;
+    const csp = `default-src 'none'; style-src ${web.cspSource} 'unsafe-inline'; font-src ${web.cspSource}; img-src ${web.cspSource} https: data:; script-src 'nonce-${nonce}'; worker-src blob:;`;
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -263,6 +342,7 @@ export class AnswerPanel {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${asset("dist/katex/katex.min.css")}">
 <link rel="stylesheet" href="${asset("webview/answer.css")}">
+<link rel="stylesheet" href="${asset("webview/tools/tools.css")}">
 </head>
 <body>
 <header>

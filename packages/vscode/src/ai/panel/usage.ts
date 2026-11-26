@@ -58,7 +58,7 @@ export function usageView(entries: UsageEntry[]): { badge: string; rows: UsageRo
   const total = sumUsage(entries);
   const tokens = formatTokens(allInput(total) + total.outputTokens);
   return {
-    badge: `🪙 ${tokens} tokens${total.costUsd !== undefined ? ` · ${formatCost(total.costUsd)}` : ""}`,
+    badge: `Σ ${tokens} tokens${total.costUsd !== undefined ? ` · ${formatCost(total.costUsd)}` : ""}`,
     rows: entries.map((e) => row(e.title, e.usage)),
     total: entries.length > 1 ? row("Total", total) : undefined,
   };

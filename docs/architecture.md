@@ -95,17 +95,18 @@ packages/
         source.ts        which file/commit the active editor shows
         providers/       provider.ts (the contract) · claudeCode.ts · claudeStream.ts · lmStudio.ts ·
                          openAiLoop.ts (tool loop for local models) · localTools.ts
-        panel/           answerPanel.ts · markdown.ts · blocks.ts · usage.ts · exportFormats.ts · exportSession.ts
+        panel/           answerPanel.ts · markdown.ts · blocks.ts · sections.ts · toolHost.ts (live tools) · usage.ts ·
+                         exportFormats.ts · exportSession.ts
         review/          commands.ts · prompts.ts      Review, Review This File, Ask
         explain/         commands.ts · prompts.ts · sections.ts · target.ts · scope.ts
+        followUp/        commands.ts · prompts.ts: the prompt at the bottom of every section
         why/             commands.ts · prompts.ts      Why Is This Line Like This?
         port/            portSpec.ts · prompts.ts · runSpec.ts: what the Playground and the Plotter share
-        playground/      commands.ts · prompts.ts · spec.ts · playgroundPanel.ts · editorStepper.ts
-        plot/            commands.ts · prompts.ts · spec.ts · plotPanel.ts
-    webview/             the panels' pages
-      answer.css · answer.js · zoom.js · blocks/   the answer panel and its block modules
-      playground.css · playground.js               Examples & Playground
-      plot.css · plot.js                           the Plotter
+        playground/      commands.ts · prompts.ts · spec.ts · editorStepper.ts
+        plot/            commands.ts · prompts.ts · spec.ts
+    webview/             the answer panel's page
+      answer.css · answer.js · zoom.js · blocks/   the page and its block modules (tool.js hosts the live tools)
+      tools/             playground.js · plot.js · tools.css: the live tools drawn inside an answer
       shared/            ui.js (helpers, controls) · port.js (the sealed-off worker) · chart.js
     test/                integration tests run inside VS Code, plus a fake Claude
     media/               icons
@@ -384,7 +385,7 @@ still working.
 
 ```
 default-src 'none'; style-src <webview> 'unsafe-inline'; font-src <webview>;
-img-src <webview> https: data:; script-src 'nonce-<random>'
+img-src <webview> https: data:; script-src 'nonce-<random>'; worker-src blob:
 ```
 
 - Markdown is rendered in the extension host with `markdown-it` (`html: false`, so nothing in Claude's answer can
@@ -399,6 +400,17 @@ img-src <webview> https: data:; script-src 'nonce-<random>'
 - **Action buttons** (`setActions`) render under the answer; a click posts `action` with the id, which calls
   `panel.onAction` (ignored while a run is in progress). Explain uses this for its sections.
 - `appendMarkdown` adds a section under the current answer; `snapshot()` exposes the state to tests.
+- **Section prompts** (`ai/followUp/`). Every section on the page ends with a prompt box (`answer.js`'s `askForm`).
+  Submitting posts `ask` with the section's number among the answer's sections; the panel calls `onAsk`, which
+  `wireSectionPrompts` sets on every new or reopened panel (through `runner.onPanel`). `panel/sections.ts` (pure,
+  unit-tested) finds the sections in the markdown exactly as the page groups them (top-level `#`/`##` headings) and
+  `insertIntoSection` adds text at a section's end, turning its `#`/`##` headings into `###` so it can't start new
+  sections. A question in a Playground or Plot section runs `runSpec` as a follow-up (the request added to the tool's
+  prompt, a `###` heading, the new tool's marker inserted into that section); any other section runs
+  `followUp/prompts.ts`'s `sectionPrompt` (the section's heading and text, the code or the review, the question) with
+  `place` set so the answer lands in that section.
+- **Reopening old sessions.** A session with code but no live Playground or Plot (saved before tools were live, or
+  whose run failed) gets those buttons offered again by `codestudy.session.open`.
 - **Token usage.** Claude Code's result message carries `usage` (uncached input, cache read, cache write, output) and
   `total_cost_usd`; `claudeStream.ts` parses them into an `AiUsage`, the runner calls `panel.addUsage(title, usage)`
   per run, and `panel/usage.ts` (pure, unit-tested) formats the header badge and the per-run table with a total.
@@ -407,16 +419,20 @@ img-src <webview> https: data:; script-src 'nonce-<random>'
   arrow markers to it. `window.CodeStudyZoom.open(el)` lets block toolbars open it.
 - **Blocks.** `panel/blocks.ts` (pure, unit-tested) splits the answer's markdown into blocks: `formula` (display
   math), `diagram` (```mermaid), `code` (other fences) and `text` (everything else, a new block at each top-level
-  heading). Each block carries its rendered HTML, its own source and a key made of its position, kind and a hash of
-  its HTML. On the page, `webview/blocks/registry.js` draws each block through the module registered for its kind
-  (`blocks/text.js`, `diagram.js`, `formula.js`, `code.js`), which adds that kind's hover toolbar. `answer.js` keeps
-  the element of every block whose key is unchanged, so earlier diagrams aren't redrawn when a section is added.
+  heading), and `tool` (a live tool, see below). Each block carries its rendered HTML, its own source and a key made
+  of its kind, a hash of its HTML and source, and how many identical blocks came before it. Keys don't depend on
+  position, so text inserted into an earlier section leaves every other block's key alone. On the page, `webview/blocks/registry.js` draws each block
+  through the module registered for its kind (`blocks/text.js`, `diagram.js`, `formula.js`, `code.js`, `tool.js`),
+  which adds that kind's hover toolbar. `answer.js` groups the blocks into **sections**: each top-level `#`/`##`
+  heading starts a `<details>` box titled by that heading (the heading moves into its `<summary>`). It keeps the
+  element of every block and section whose key is unchanged, so earlier diagrams aren't redrawn, folded sections
+  stay folded, and live tools keep running when a section is added.
   Toolbar actions go to the extension as `copy` (to the clipboard) and `saveSvg` (save dialog) messages.
   **Adding a block kind:** recognise it in `blocks.ts`, add `webview/blocks/<kind>.js` calling
   `CodeStudyBlocks.register(kind, { tools, decorate })`, and list the script in `BLOCK_SCRIPTS` in `answerPanel.ts`.
 - **Accent colour.** The pages use CSS variables `--cs-a`, `--cs-b` (gradient) and `--cs-solid`. `currentAccent()` in
-  `ai/settings.ts` maps `codestudy.ui.accentColor` to them; the answer panel sends them with every update and the
-  Playground with its spec, and both resend when the setting changes.
+  `ai/settings.ts` maps `codestudy.ui.accentColor` to them; the answer panel sends them with every update, and when
+  they change the page asks its live tools to redraw (the Plotter's curves are drawn in them).
 - **Export** (`panel/exportFormats.ts` pure and unit-tested, `panel/exportSession.ts` the dialogs and file writes):
   the panel asks the page to `collect` the answer as drawn (HTML with inline SVG diagrams, each SVG on its own, and
   the theme), then writes Markdown (the panel's markdown plus a usage table), a standalone HTML page (KaTeX
@@ -486,28 +502,42 @@ Both tools are built on a **port**: a JavaScript copy of some code the AI writes
   `title`, `inputs` (number with min/max/step/default/unit, boolean, or choice), `outputs`, `notes`, `code`.
   Identifiers, ranges (defaults clamped), sizes (12 inputs, 10 outputs, 20,000 characters of code).
 - `prompts.ts`: the port's fields and rules, shared by both prompts.
-- `runSpec.ts`: a `SpecTool` describes one tool (kind, headings, prompt, parse, describe, open). `runSpec()` runs the
-  AI with `present`, so the answer panel shows the tool's description (or why no spec could be made) instead of the
-  JSON, then opens the tool's panel.
+- `runSpec.ts`: a `SpecTool` describes one tool (kind, headings, prompt, parse, describe, summarize, label).
+  `runSpec()` runs the AI with `present`, so the answer shows the tool's heading and a line on it (or why no spec
+  could be made) instead of the JSON, then adds the live tool to the answer with `panel.addTool()`.
+- **Live tools in the answer.** `addTool()` stores the tool (kind, label, spec, code, written summary) in the panel's
+  `ToolHost` (`panel/toolHost.ts`) and appends a marker line, `<!-- codestudy-tool N -->`, to the answer's markdown.
+  `blocks.ts` turns a marker that is a paragraph of its own into a `tool` block; answers render without raw HTML, so
+  an AI can't fake one (it shows as text, and a number with no tool behind it draws nothing). The page gets the
+  tools' specs with every update; `webview/blocks/tool.js` mounts `window.CodeStudyTools[kind]` (`tools/playground.js`
+  or `tools/plot.js`) into the block. Each tool builds its own DOM and looks everything up inside its root, so several
+  can share the page. Tools post `toolState` (what they show, for the tests), `toolStep` and `toolStepOff`
+  (stepping in the editor) and `toolCursor` (To cursor) with their number; the extension sends `toolCall` messages to drive them in the tests. The tools
+  are saved with the study session (`meta.tools`), so a reopened session has them live again. Exports replace each
+  marker with the tool's written summary (Markdown) or its rendered summary (web page), and unfold every section.
 - `webview/shared/port.js`: runs the port in a **Web Worker** made from a Blob of the spec's code plus a small
-  harness. The pages' CSP is `default-src 'none'; script-src 'nonce-…'; worker-src blob:`, so the port gets no DOM,
+  harness. The answer page's CSP is `default-src 'none'; script-src 'nonce-…'; worker-src blob:` (plus styles, fonts and images), so the port gets no DOM,
   no VS Code API, no network and no `eval`. Every call has a time limit (1 s in the Playground, 3 s in the Plotter,
   which computes many points per call); a call that exceeds it terminates the worker, fails every pending call, and
   starts a new worker. Results are matched to calls by id. `shared/ui.js` builds the input controls.
 
 **Examples & Playground** (`ai/playground/`). The spec adds `examples` (name, kind typical/edge/failure,
 description, values, expected; older answers' `presets` are read the same way), and the port's `run` returns
-`trace`: one `{line, note, vars}` per executed step, `line` numbered as in the original file. `playgroundPanel.ts`
-sends the spec with the original code and its first line number; `webview/playground.js` loads the first example,
-runs the port, and steps through the trace: it marks the current line, shows each executed line's latest values
-inline, the step's note, and the variables (those the step set highlighted). A newer input change drops a stale
-result. With **Step in editor** on, each step is posted to the extension and `editorStepper.ts` decorates the real
+`trace`: one `{line, fn, depth, note, vars}` per executed step, `line` numbered as in the file, `depth` 0 for the
+code itself and one deeper inside each call into a function of the same file. `webview/tools/playground.js` loads
+the first example, runs the port, and shows the step's note, the variables (those the step set highlighted) and the
+call stack (rebuilt from the depths so far). Moves: Into = the next step; Over = the next step at the same or a
+lower depth; Out = the next step at a lower depth; Back; To cursor (the page posts `toolCursor`, the extension
+answers with a `runTo` call carrying the editor's cursor line); Stop. A newer input change drops a stale result.
+Stepping happens only in the editor: once the user steps, each step is posted to the extension (`ToolHost` keeps
+one stepper per tool, and only the one stepped last decorates; Stop posts `toolStepOff`) and `editorStepper.ts`
+queues the draws (so the file opens once and a late step can't undo a clear) and decorates the real
 file: the visible editor showing it (a working-tree file or a review diff of that path), else the working-tree file
 opened beside, with a whole-line highlight, a gutter arrow (`media/step.svg`), and `after` text for the values.
 
 **Plotter** (`ai/plot/`). The spec adds `plots`: title, why, `x` (a number input), `ys` (number outputs) and an
-optional `compare` (a boolean or choice input). `spec.ts` drops suggestions that name unknown or unsuitable inputs or
-outputs and refuses a spec with none left. `webview/plot.js` samples 120 points of `x` for each `compare` value in one
+optional `compare` (a boolean or choice input). The Plotter draws nothing until the user picks a suggestion. `spec.ts` drops suggestions that name unknown or unsuitable inputs or
+outputs and refuses a spec with none left. `webview/tools/plot.js` samples 120 points of `x` for each `compare` value in one
 worker call, the other inputs at their sliders, and draws them with `shared/chart.js` (axes, legend, hover crosshair;
 kept curves dashed).
 

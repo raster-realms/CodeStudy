@@ -14,6 +14,8 @@ export interface RunOptions {
   panel?: AnswerPanel;
   /** The run may add comments or a summary; refresh the review views as it goes. */
   changesReviews?: boolean;
+  /** Where the answer goes in `panel` (e.g. inside one section); by default it's added below what's there. */
+  place?: (markdown: string) => void;
   /** Turns the AI's final text into what the panel shows (e.g. hide a JSON spec); the raw text is still returned. */
   present?: (text: string) => string;
   /** What kind of answer a new panel holds ("explain", "review"…), for its saved study session. */
@@ -36,6 +38,8 @@ export interface RunResult {
 export class AiRunner {
   /** The most recent panel (read by the integration tests). */
   lastPanel: AnswerPanel | undefined;
+  /** Called for every new or reopened panel, to wire what every panel has (each section's prompt). */
+  onPanel: (panel: AnswerPanel) => void = () => {};
   private readonly mcpScript: string;
 
   constructor(
@@ -56,6 +60,7 @@ export class AiRunner {
   restore(session: Session): AnswerPanel {
     const panel = new AnswerPanel(this.extensionUri, session.meta.title, this.openCitation, session.meta.id);
     panel.restore(session);
+    this.onPanel(panel);
     this.lastPanel = panel;
     return panel;
   }
@@ -79,8 +84,11 @@ export class AiRunner {
     const name = provider.label;
     const abort = new AbortController();
     const panel = opts.panel ?? new AnswerPanel(this.extensionUri, title, this.openCitation);
-    if (!opts.panel) Object.assign(panel, { kind: opts.kind ?? "answer", code: opts.code, reviewId: opts.reviewId });
-    const show = (markdown: string) => (opts.panel ? panel.appendMarkdown(markdown) : panel.setMarkdown(markdown));
+    if (!opts.panel) {
+      Object.assign(panel, { kind: opts.kind ?? "answer", code: opts.code, reviewId: opts.reviewId });
+      this.onPanel(panel);
+    }
+    const show = opts.place ?? ((markdown: string) => (opts.panel ? panel.appendMarkdown(markdown) : panel.setMarkdown(markdown)));
     panel.onStop = () => abort.abort();
     panel.aiName = name;
     panel.setStatus("running", `${name} is working…`);

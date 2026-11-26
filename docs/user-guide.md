@@ -98,7 +98,7 @@ You can run the AI features on a model on your own computer instead: free, priva
 
 The menus then say "Explain with AI", "Review with AI" and so on. The model gets the same review tools and read-only
 access to your repository as Claude (CodeStudy runs the tool calls for it). Answers depend a lot on the model: small
-models are fast but less reliable, especially for reviews, UML and Playgrounds. The 🪙 usage shows tokens; there's no
+models are fast but less reliable, especially for reviews, UML and Playgrounds. The Σ usage shows tokens; there's no
 cost. A model without tool support still answers, from the code in the question alone.
 
 ## 3. Ideas you need to know
@@ -339,21 +339,31 @@ Click **🧪 Examples & Playground** under an explanation, or right-click inside
 Claude**.
 
 Claude writes a small JavaScript copy ("port") of the code that records each step it takes, plus 3 to 5 worked
-examples. A panel opens beside the answer:
+examples. It appears in the answer as a section of its own, live:
 
 - **Examples** as cards: typical, edge and failure cases, each with what it shows and the expected result. Click one
   to load it (the first is loaded for you).
 - **Inputs:** sliders for numbers, checkboxes for true/false, dropdowns for choices, with realistic ranges from the
   code. Change any of them; the outputs and the steps update at once.
 - **Outputs** of the current run.
-- **Step through:** ⏮ ◀ ▶ ⏭, the step slider, or the ← → keys. For each step you see:
-  - the original code with an **▶ arrow on the current line**, that line highlighted;
-  - **inline values**, like a debugger: each line that has run shows the values it set (`d = 4000`), faintly, after
-    the code;
-  - a **note** on what the line does;
-  - the **variables** so far, with the ones this step changed highlighted.
-- **Step in editor:** tick it to mirror the stepping into your real source file: the current line highlighted with
-  an arrow in the gutter, and the values as faint text after each executed line. Untick it to clear them.
+- **Step through, in your editor:** stepping happens in your real source file, like a debugger. The current line is
+  highlighted with an arrow in the gutter, and each line that has run shows the values it set (`d = 4000`) faintly
+  after it. The file opens beside the answer if it isn't open. The buttons:
+
+  | Button | Key | What it does |
+  |---|---|---|
+  | ↓ **Into** | → or F11 | the next step, going into a function the line calls |
+  | → **Over** | F10 | the next step in this function, running over calls |
+  | ↑ **Out** | Shift+F11 | runs to the end of this function, back to its caller |
+  | ◀ **Back** | ← | one step back |
+  | ⇥ **To cursor** | | runs to the line your cursor is on in the editor |
+  | ⏮ / ⏭ | | first / last step (or drag the step slider) |
+  | ■ **Stop** | Esc | stops stepping and clears the editor |
+
+  The keys work while the pointer or focus is in the Playground (VS Code may keep F10 and F11 for its own debugger).
+  The Playground shows a **note** on what the step did, the **variables** so far (those this step changed
+  highlighted) and the **call stack**, innermost first. Into, Over and Out know about calls only when Claude's copy
+  traces into functions defined in the same file; calls into other files are a single step.
 - **What the port simplifies** and **the port's source**, with a link to the original code, so you can check they
   match.
 
@@ -366,16 +376,17 @@ takes longer than a second (for example an endless loop), it's stopped and the p
 try again.
 
 If the code can't be run like this (nothing an input would change), Claude says why instead of opening the panel.
-The answer panel keeps the list of examples, so a saved study session still documents them.
+A saved study session keeps the Playground: reopen it and it works again, without asking Claude. An export lists the
+examples instead.
 
 ### Plot: see what the code computes
 
 Right-click inside a method → **📈 Plot with Claude**, or click **📈 Plot** under an explanation.
 
 Claude looks at the code and **suggests 2 to 5 plots worth seeing**, each with a one-line reason ("shows the peak and
-the slide-off after it"). The Plotter opens beside the answer:
+the slide-off after it"). The Plotter appears in the answer as a section of its own:
 
-- **Suggested plots** on the left; click one to draw it.
+- **Suggested plots** on the left. Nothing is drawn until you pick one; click one to draw it.
 - **The chart:** one or more outputs against a number input over its range. A suggestion can draw **one curve per
   option** of a setting (per surface, with and without boost).
 - **Other inputs** as sliders below the chart; move one and the curves redraw.
@@ -384,6 +395,20 @@ the slide-off after it"). The Plotter opens beside the answer:
   removes them.
 
 It uses the same kind of sealed-off JavaScript copy as the Playground, with the same caveats.
+
+### They stay live while you keep exploring
+
+The Playground and the Plotter are sections of the answer like Math or UML, and they stay live: add more sections
+below them (even while one is still being written) and they keep their example, inputs, step and kept curves, with
+every control working. Fold any section away by clicking its title to make room; a folded Playground keeps its
+state.
+
+To get another one, type into the prompt box at the bottom of its section, e.g. "with negative numbers" or "plot it
+against the load": Claude builds a new Playground or Plotter around that and adds it to the same section, under the
+first one.
+
+Study sessions saved before the Playground and the Plotter were live show them as text only. When you reopen one,
+the **🧪 Examples & Playground** and **📈 Plot** buttons are offered again so you can build live ones.
 
 ## 10. Why is this line like this?
 
@@ -420,12 +445,19 @@ Every Claude command opens an answer panel beside your code, with a sparkle on i
 - **While working:** a spinner, the current status and a **Stop** button. The **Steps** list shows what Claude is
   doing ("Reading diff of car.cpp", "Commenting on car.cpp:42", "Searching for …").
 - **When done:** the answer as rendered markdown, with math (KaTeX) and diagrams (Mermaid). The steps fold away.
+- **Sections:** each part of the answer (Math, Pseudocode, UML, a Playground, a Plot…) is a box with its title on
+  top. Click the title to fold it away or open it again. Sections you add later appear below, and the ones above stay
+  as they were, including a running Playground or Plotter.
+- **A prompt in every section:** the box at the bottom of each section continues that kind of study. Ask "why two?"
+  in Math for more math, "show the error path" in UML for another diagram, "with negative numbers" in a Playground
+  for another Playground. The answer is added at the end of that section, not at the bottom of the panel, and is
+  saved with the study session. One question runs at a time; the box you asked in says "Working on it…".
 - **Code references** written as `path:line` are links: click one to open the file at that line.
 - **Stop** ends the Claude run. Closing the panel also stops it.
 - **Length** slider (in the header): Brief, Short, Normal or Detailed. It sets how long the *next* answers are,
   including the section buttons in this panel, and it's the same as the **Response Length** setting. Brief is a few
   sentences; Detailed covers edge cases and reasoning. Shorter answers are also cheaper.
-- **🪙 Tokens** (in the header): how many tokens this panel's runs used, and what that would cost at API prices.
+- **Σ Tokens** (in the header): how many tokens this panel's runs used, and what that would cost at API prices.
   Click it, or open **Usage** under the steps, for one row per run (the explanation, then each section): input
   tokens, how much of the input came from the prompt cache, output tokens and cost. Most of the input is Claude
   Code's own instructions and tool list (roughly 40,000 tokens per run), mostly served from the cache. On a Claude
@@ -521,7 +553,6 @@ Then ask things like "list the CodeStudy reviews", "review CodeStudy review cr-1
 CodeStudy is **free for personal use**. Commercial use (at a company, or for any paid work) needs a **one-time $20
 licence** per person. Every feature works either way; nothing is locked. Details: `COMMERCIAL.md` in the repository.
 
-- **On first start** CodeStudy asks once: **Personal (free)** or **Commercial**. Personal ends the matter.
 - **Commercial without a licence** shows a small **🔑 CodeStudy: unlicensed** item in the status bar, and at most
   once a week a reminder with **Buy Licence** and **Enter Licence Key**.
 - **Enter Licence Key** (Ctrl+Shift+P → **CodeStudy: Enter Licence Key**): paste the key from your purchase email.

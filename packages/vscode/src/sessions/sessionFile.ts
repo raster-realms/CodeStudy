@@ -6,6 +6,22 @@
 import type { CodeSelection } from "../ai/explain/prompts.js";
 import type { AiUsage } from "../ai/providers/provider.js";
 
+/**
+ * A live tool in an answer (a Playground, a Plotter), drawn as one of its sections. Saved with the session, so a
+ * reopened session has it working again without asking the AI.
+ */
+export interface ToolLink {
+  /** "playground" or "plot". */
+  kind: string;
+  /** Its title, e.g. "Speed". */
+  label: string;
+  /** The tool's spec, as the AI gave it (already checked when it was made). */
+  spec: unknown;
+  code: CodeSelection;
+  /** What it covers, as Markdown (the examples, the suggested plots): what exports show in its place. */
+  summary?: string;
+}
+
 export interface SessionMeta {
   id: string;
   title: string;
@@ -21,6 +37,8 @@ export interface SessionMeta {
   reviewId?: string;
   /** Section buttons not used yet. */
   remaining?: string[];
+  /** The Playgrounds and Plotters in this answer. */
+  tools?: ToolLink[];
   usage: { title: string; usage: AiUsage }[];
 }
 
@@ -45,7 +63,9 @@ export function parseSession(text: string): Session | undefined {
   try {
     const meta = JSON.parse(m[1]) as SessionMeta;
     if (typeof meta.id !== "string" || typeof meta.title !== "string") return undefined;
-    return { meta: { ...meta, usage: Array.isArray(meta.usage) ? meta.usage : [] }, markdown: text.slice(m[0].length).trimEnd() };
+    const { tools, ...rest } = meta;
+    const usage = Array.isArray(meta.usage) ? meta.usage : [];
+    return { meta: { ...rest, usage, ...(Array.isArray(tools) && { tools }) }, markdown: text.slice(m[0].length).trimEnd() };
   } catch {
     return undefined;
   }

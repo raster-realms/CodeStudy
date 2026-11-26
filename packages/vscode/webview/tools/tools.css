@@ -1,0 +1,85 @@
+/* The live tools inside an answer: the Playground (tools/playground.js) and the Plotter (tools/plot.js). */
+
+.tool { outline: none; }
+.tool h4 { font-size: 0.95em; margin: 14px 0 6px; color: var(--vscode-descriptionForeground); font-weight: 600; border: none; }
+.tool .warn { color: var(--vscode-descriptionForeground); font-size: 0.9em; margin: 4px 0 8px; }
+.tool .error { color: var(--vscode-errorForeground); white-space: pre-wrap; }
+.tool details { margin: 10px 0; }
+.tool pre.port { max-height: 320px; }
+.tool .notes { font-size: 0.92em; }
+
+/* Controls (shared/ui.js) */
+.tool .control { display: grid; grid-template-columns: 9em 1fr 6em; align-items: center; gap: 8px; margin: 6px 0; }
+.tool .control input[type="range"] { width: 100%; accent-color: var(--cs-solid); }
+.tool .control .value { font-family: var(--vscode-editor-font-family); text-align: right; }
+.tool select, .tool input[type="checkbox"] { accent-color: var(--cs-solid); }
+.tool input.list {
+  width: 100%; box-sizing: border-box; padding: 3px 7px; font-family: var(--vscode-editor-font-family);
+  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 3px;
+}
+.tool input.list:focus { outline: 1px solid var(--cs-solid); }
+.tool select {
+  background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground);
+  border: 1px solid var(--vscode-dropdown-border); padding: 2px 4px;
+}
+.tool .stepbar button, .tool .toolbar button {
+  background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
+  border: none; border-radius: 3px; padding: 3px 9px; cursor: pointer;
+}
+.tool .stepbar button:hover, .tool .toolbar button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+
+/* Cards: worked examples and suggested plots */
+.tool .example, .tool .suggestion {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; cursor: pointer;
+  padding: 8px 10px; border-radius: 6px; color: var(--vscode-foreground);
+  background: var(--vscode-editorWidget-background, var(--vscode-textCodeBlock-background));
+  border: 1px solid var(--vscode-panel-border);
+}
+.tool .example:hover, .tool .suggestion:hover { border-color: var(--cs-solid); }
+.tool .example.active, .tool .suggestion.active { border-color: var(--cs-solid); box-shadow: 0 0 0 1px var(--cs-solid); }
+
+/* Playground */
+.tool .examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.tool .example .kind { font-size: 0.75em; padding: 0 6px; border-radius: 8px; color: #fff; background: var(--cs-a); }
+.tool .example .kind.edge { background: #b45309; }
+.tool .example .kind.failure { background: #b91c1c; }
+.tool .example .desc { font-size: 0.88em; color: var(--vscode-descriptionForeground); }
+.tool .example .expected { font-size: 0.88em; font-family: var(--vscode-editor-font-family); }
+.tool .grid { display: grid; grid-template-columns: minmax(240px, 1.2fr) minmax(180px, 1fr); gap: 24px; }
+#answer .tool .outputs td { padding: 3px 10px 3px 0; border: none; }
+.tool .outputs td.value { font-family: var(--vscode-editor-font-family); font-size: 1.15em; font-weight: 600; }
+.tool .stepbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.tool .step-slider { flex: 1; min-width: 120px; accent-color: var(--cs-solid); }
+.tool .step-label { color: var(--vscode-descriptionForeground); min-width: 8em; }
+.tool .step-hint { margin: 0 0 4px; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
+.tool.stepping .step-hint { display: none; }
+.tool .step-note { min-height: 1.5em; margin: 6px 0; font-weight: 600; font-family: var(--vscode-editor-font-family); }
+.tool .stepbox.empty .step-note, .tool .stepbox.empty .vars { opacity: 0.5; }
+.tool .stepbar button.stop { display: none; color: #fff; background: #b91c1c; }
+.tool.stepping .stepbar button.stop { display: inline-block; }
+.tool .stepgrid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(140px, 1fr); gap: 16px; }
+.tool .stepgrid h4 { margin-top: 4px; }
+.tool .callstack { margin: 0; padding-left: 20px; font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
+.tool .callstack li.top { color: var(--cs-solid); font-weight: 600; }
+.tool .vars { border-collapse: collapse; font-family: var(--vscode-editor-font-family); font-size: 0.92em; align-self: start; }
+#answer .tool .vars td { padding: 2px 10px 2px 0; border: none; }
+.tool .vars tr.changed td { color: var(--cs-solid); font-weight: 600; }
+
+/* Plotter */
+.tool .layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 18px; }
+@media (max-width: 700px) { .tool .layout, .tool .grid, .tool .stepgrid { grid-template-columns: 1fr; } }
+.tool .suggestions { display: flex; flex-direction: column; gap: 6px; }
+.tool .suggestion span { font-size: 0.88em; color: var(--vscode-descriptionForeground); }
+.tool .plot-why { margin: 2px 0 8px; color: var(--vscode-descriptionForeground); }
+.tool .plot-empty {
+  margin: 0; padding: 40px 16px; text-align: center; color: var(--vscode-descriptionForeground);
+  border: 1px dashed var(--vscode-panel-border); border-radius: 4px;
+}
+.tool .chart { width: 100%; height: auto; border: 1px solid var(--vscode-panel-border); border-radius: 4px; cursor: crosshair; }
+.tool .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.tool .toolbar .spacer { flex: 1; }
+.tool .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.9em; }
+.tool .legend-item { display: flex; align-items: center; gap: 5px; }
+.tool .legend-item i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.tool .legend-item.kept { opacity: 0.7; }

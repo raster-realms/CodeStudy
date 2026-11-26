@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { describePlotSpec, parsePlotSpec } from "../src/ai/plot/spec.js";
-import { describeSpec, parseSpec } from "../src/ai/playground/spec.js";
+import { describePlotSpec, parsePlotSpec, summarizePlotSpec } from "../src/ai/plot/spec.js";
+import { describeSpec, parseSpec, summarizeSpec } from "../src/ai/playground/spec.js";
 
 const answer = (spec: unknown) => "Here you go.\n\n```json\n" + JSON.stringify(spec) + "\n```\n";
 const port = {
@@ -26,12 +26,27 @@ describe("Examples & Playground spec", () => {
     expect(spec.inputs[2]).toMatchObject({ kind: "choice", default: "asphalt" }); // unknown default → first option
     expect(spec.outputs.map((o) => o.name)).toEqual(["grip"]); // non-identifier dropped
     expect(spec.examples).toEqual([{ name: "Stopped", kind: "edge", description: "no speed", values: { speed: 0 }, expected: "grip = 1" }]);
-    expect(describeSpec(spec)).toMatch(/## 🧪 Examples & Playground\nOpened \*\*Grip\*\*[\s\S]*- \*\*Stopped\*\* \(edge\): no speed → grip = 1/);
+    expect(describeSpec(spec)).toMatch(/^## 🧪 Examples & Playground: Grip\n/);
+    expect(summarizeSpec(spec)).toMatch(/^Examples:\n\n- \*\*Stopped\*\* \(edge\): no speed → grip = 1/);
   });
 
   it("still reads older answers that called the examples presets", () => {
     const r = parseSpec(answer({ ...port, presets: [{ name: "Fast", values: { speed: 250 } }] }));
     expect("spec" in r && r.spec.examples).toEqual([{ name: "Fast", values: { speed: 250 }, kind: undefined, description: undefined, expected: undefined }]);
+  });
+
+  it("takes a whole array as one list input, and only numbers in it", () => {
+    const inputs = [{ name: "items", label: "Items", kind: "list", default: [5, 2, 4, 1] }];
+    const examples = [
+      { name: "Reversed", values: { items: [4, 3, 2, 1] } },
+      { name: "Not numbers", values: { items: ["a", 1] } },
+    ];
+    const r = parseSpec(answer({ ...port, inputs, examples }));
+    if (!("spec" in r)) throw new Error(r.error);
+    expect(r.spec.inputs[0]).toEqual({ name: "items", label: "Items", kind: "list", default: [5, 2, 4, 1] });
+    expect(r.spec.examples.map((e) => e.values)).toEqual([{ items: [4, 3, 2, 1] }, {}]);
+    const bad = parseSpec(answer({ ...port, inputs: [{ name: "items", kind: "list", default: "nope" }] }));
+    expect("spec" in bad && bad.spec.inputs[0]).toMatchObject({ kind: "list", default: [] });
   });
 
   it("clamps a number default into its range and invents a step", () => {
@@ -63,7 +78,8 @@ describe("Plotter spec", () => {
       { title: "Grip vs speed", why: "drops off", x: "speed", ys: ["grip"], compare: "surface" },
       { title: "Bad compare", why: "", x: "speed", ys: ["grip"], compare: undefined },
     ]);
-    expect(describePlotSpec(r.spec)).toMatch(/## 📈 Plot[\s\S]*\*\*Grip vs speed\*\*: Grip against Speed, per surface\. drops off/);
+    expect(describePlotSpec(r.spec)).toMatch(/^## 📈 Plot: Grip\n2 suggested plot/);
+    expect(summarizePlotSpec(r.spec)).toMatch(/\*\*Grip vs speed\*\*: Grip against Speed, per surface\. drops off/);
   });
 
   it("refuses a spec with nothing plottable", () => {

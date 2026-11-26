@@ -2,7 +2,7 @@
  * A Playground ("Examples & Playground"): the AI's port of some code, with worked examples you can load and step
  * through like a debugger. No VS Code imports.
  */
-import { knownValues, list, parsePort, readJson, str, type PortSpec } from "../port/portSpec.js";
+import { knownValues, list, parsePort, readJson, str, type PortSpec, type PortValue } from "../port/portSpec.js";
 
 export type { PortInput as PlaygroundInput } from "../port/portSpec.js";
 
@@ -12,7 +12,7 @@ export interface Example {
   /** e.g. "typical", "edge", "failure" */
   kind?: string;
   description?: string;
-  values: Record<string, number | boolean | string>;
+  values: Record<string, PortValue>;
   expected?: string;
 }
 
@@ -44,13 +44,17 @@ export function parseSpec(answer: string): { spec: PlaygroundSpec } | { error: s
   return { spec: { ...port.port, examples } };
 }
 
-/** What the answer panel shows instead of the raw spec: the examples, so a saved session still documents them. */
+/** What the answer shows above the live Playground instead of the raw spec: its heading and what it does. */
 export function describeSpec(spec: PlaygroundSpec): string {
+  return `## 🧪 Examples & Playground: ${spec.title}
+${spec.inputs.map((i) => i.label).join(", ")} → ${spec.outputs.map((o) => o.label).join(", ")}. Pick an example (or set your own values) and step through the code.`;
+}
+
+/** The Playground in writing, for exports (which can't run it): the examples and what the port simplifies. */
+export function summarizeSpec(spec: PlaygroundSpec): string {
   const examples = spec.examples
     .map((e) => `- **${e.name}**${e.kind ? ` (${e.kind})` : ""}${e.description ? `: ${e.description}` : ""}${e.expected ? ` → ${e.expected}` : ""}`)
     .join("\n");
-  const notes = spec.notes.length ? `\n\nWhat the port simplifies:\n${spec.notes.map((n) => `- ${n}`).join("\n")}` : "";
-  return `## 🧪 Examples & Playground
-Opened **${spec.title}** beside this answer: ${spec.inputs.map((i) => i.label).join(", ")} → ${spec.outputs.map((o) => o.label).join(", ")}.
-Pick an example (or set your own values) and step through the code.${examples ? `\n\n${examples}` : ""}${notes}`;
+  const notes = spec.notes.map((n) => `- ${n}`).join("\n");
+  return [examples && `Examples:\n\n${examples}`, notes && `What the port simplifies:\n\n${notes}`].filter(Boolean).join("\n\n");
 }

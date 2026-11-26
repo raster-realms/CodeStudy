@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
-import { CHECKOUT_URL, LICENSE_API, PRICE, PRODUCT_ID, REMINDER_DAYS } from "./config.js";
+import { CHECKOUT_URL, LICENSE_API, PRICE, PRODUCT_ID } from "./config.js";
 import { activateKey } from "./lemonSqueezy.js";
 
 /** How the user said they use CodeStudy. Nothing is locked either way; commercial use asks for a licence. */
@@ -14,7 +14,7 @@ interface LicenceInfo {
   activatedAt: string;
 }
 
-const KEYS = { use: "codestudy.licence.use", info: "codestudy.licence.info", installId: "codestudy.installId", reminded: "codestudy.licence.reminded" };
+const KEYS = { use: "codestudy.licence.use", info: "codestudy.licence.info", installId: "codestudy.installId" };
 const SECRET = "codestudy.licence.key";
 
 /**
@@ -48,17 +48,6 @@ export class Licensing implements vscode.Disposable {
 
   private get info(): LicenceInfo | undefined {
     return this.context.globalState.get<LicenceInfo>(KEYS.info);
-  }
-
-  /** On startup: ask once how CodeStudy is used; remind an unlicensed commercial user at most once a week. */
-  greet() {
-    if (!this.use) return void this.askUse();
-    if (this.use === "commercial" && !this.info) {
-      const last = this.context.globalState.get<number>(KEYS.reminded) ?? 0;
-      if (Date.now() - last < REMINDER_DAYS * 86_400_000) return;
-      void this.context.globalState.update(KEYS.reminded, Date.now());
-      void this.offerLicence(`Using CodeStudy at work? A commercial licence is ${PRICE}, once, and keeps it developing.`);
-    }
   }
 
   private async askUse() {

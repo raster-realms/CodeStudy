@@ -11,5 +11,3 @@ export const LICENSE_API = process.env.CODESTUDY_LICENSE_API || "https://api.lem
 
 export const PRICE = "$20";
 
-/** How often an unlicensed commercial user is reminded. */
-export const REMINDER_DAYS = 7;

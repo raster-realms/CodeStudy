@@ -25,6 +25,16 @@ describe("study session files", () => {
     expect(parseSession(text)).toEqual(session);
   });
 
+  it("keep the tools an answer opened, port code and all", () => {
+    const code = session.meta.code!;
+    const spec = { title: "Grip", code: "function run(input) { let i = 3; while (i--) {} return { i }; } // -->" };
+    const withTools: Session = { ...session, meta: { ...session.meta, tools: [{ kind: "playground", label: "🧪 Grip", spec, code }] } };
+    const text = formatSession(withTools);
+    expect(text.split("\n")[0]).not.toMatch(/\{.*--.*\}/);
+    expect(parseSession(text)).toEqual(withTools);
+    expect(parseSession(formatSession(session))?.meta.tools).toBeUndefined();
+  });
+
   it("aren't confused with other Markdown", () => {
     expect(parseSession("# Notes\n\nJust a file.")).toBeUndefined();
     expect(parseSession("<!-- codestudy-session {broken -->\n# x\n")).toBeUndefined();

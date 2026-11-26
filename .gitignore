@@ -4,3 +4,5 @@ out/
 *.tsbuildinfo
 *.vsix
 .vscode-test/
+packages/vscode/demo/.control/
+packages/vscode/demo/.frames/

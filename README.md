@@ -5,9 +5,12 @@
 <p align="center">Code review and code understanding for VS Code, with AI on top.</p>
 
 <p align="center">
-Review commits and branches like in Crucible · explain any method with math, pseudocode and UML ·
-step through worked examples like a debugger · plot what the code does · keep everything in git
+Review commits and branches. Explain any method with math, pseudocode and UML. Step through worked examples like a debugger. Plot what the code does
 </p>
+
+While the world races toward more vibe coding and hands-off automation, CodeStudy takes the other road: it helps
+you grasp the code in front of you and review it the old-school way. Review it, study it in depth, and let AI be
+your assistant again, rather than an autopilot.
 
 ---
 
@@ -18,13 +21,13 @@ step through worked examples like a debugger · plot what the code does · keep 
 - [The sidebar](#the-sidebar)
 - [Review with Claude](#review-with-claude)
 - [Explain with Claude](#explain-with-claude)
-- [Examples & Playground](#-examples--playground)
-- [Plot](#-plot)
+- [🧪 Examples \& Playground](#-examples--playground)
+- [📈 Plot](#-plot)
 - [Why is this line like this?](#why-is-this-line-like-this)
 - [Blame](#blame)
 - [Ask about a review](#ask-about-a-review)
 - [The answer panel](#the-answer-panel)
-- [Study sessions](#-study-sessions)
+- [📚 Study sessions](#-study-sessions)
 - [AI: Claude Code or a local model](#ai-claude-code-or-a-local-model)
 - [Use it from your own Claude chat (MCP)](#use-it-from-your-own-claude-chat-mcp)
 - [Sharing reviews with your team](#sharing-reviews-with-your-team)
@@ -39,11 +42,13 @@ step through worked examples like a debugger · plot what the code does · keep 
 
 A review is a named set of changes to go through, stored in your own git repository.
 
-| Review a… | What it covers |
-|---|---|
-| **Commit** | one commit against its parent |
-| **Branch** | everything a branch changed since it split from another (e.g. `feature/drift` against `main`) |
-| **File history** | every commit that ever touched one file, following renames |
+<p align="center"><img src="docs/media/review.png" alt="A review in CodeStudy: the side bar with reviews and study sessions, a side-by-side diff with a human question and an AI suggestion"></p>
+
+| Review a…        | What it covers                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| **Commit**       | one commit against its parent                                                                 |
+| **Branch**       | everything a branch changed since it split from another (e.g. `feature/drift` against `main`) |
+| **File history** | every commit that ever touched one file, following renames                                    |
 
 - **Side-by-side diffs** for every changed file: base on the left, the review's latest version on the right.
 - **Compare any two revisions** inside a review, e.g. what commit 3 of a branch did to one file.
@@ -102,28 +107,37 @@ You watch each step live: "Reading diff of car.cs", "Commenting on car.cs:42"…
 
 Right-click in any file, or in a review diff.
 
-| Command | Explains |
-|---|---|
-| 💡 **Explain with Claude** | your selection; with no selection, the method around the cursor, else the class |
-| 🔧 **Explain This Method** / 🏛 **This Class** | the whole method or class around the cursor |
-| 📏 **Explain This Line** | just one line |
+<p align="center"><img src="docs/media/explain.png" alt="Explain with Claude: a one-paragraph explanation of binarySearch, then the Math section with a symbol table and formulas"></p>
+
+| Command                                      | Explains                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------- |
+| 💡 **Explain with Claude**                    | your selection; with no selection, the method around the cursor, else the class |
+| 🔧 **Explain This Method** / 🏛 **This Class** | the whole method or class around the cursor                                     |
+| 📏 **Explain This Line**                      | just one line                                                                   |
 
 - The code being explained is **found and highlighted** for you, using the language's symbols, or matching braces
   where there's no language support (e.g. C++ inside a review diff).
 - **One paragraph first.** Then you choose what to add, each as a button:
 
-| Button | Adds |
-|---|---|
-| 📝 **Pseudocode** | the logic in plain IF / FOR EACH / RETURN steps, keeping the code's own names |
-| 🧮 **Math** | the algorithm step by step, with its formulas in LaTeX mapped to the code's variables, complexity and invariants |
-| 🧪 **Examples & Playground** | worked examples you can load, tweak and step through like a debugger (see below) |
-| 📈 **Plot** | suggested plots of what the code computes (see below) |
-| 📍 **Where it's used** | every call site as a clickable `file:line`, with why it's called there |
-| 🧩 **UML diagram** | a class diagram (for classes) or a sequence diagram (for methods), drawn with Mermaid |
+| Button                      | Adds                                                                                                             |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 📝 **Pseudocode**            | the logic in plain IF / FOR EACH / RETURN steps, keeping the code's own names                                    |
+| 🧮 **Math**                  | the algorithm step by step, with its formulas in LaTeX mapped to the code's variables, complexity and invariants |
+| 🧪 **Examples & Playground** | worked examples you can load, tweak and step through like a debugger (see below)                                 |
+| 📈 **Plot**                  | suggested plots of what the code computes (see below)                                                            |
+| 📍 **Where it's used**       | every call site as a clickable `file:line`, with why it's called there                                           |
+| 🧩 **UML diagram**           | a class diagram (for classes) or a sequence diagram (for methods), drawn with Mermaid                            |
 
 You only wait for, and spend tokens on, what you ask for. A single line gets just a short explanation.
 
+Each part of the answer is a **section you can fold away**, and each has its **own prompt** at the bottom to keep
+going in that direction: "why two?" in Math gives more math, "show the error path" in UML another diagram, "with
+negative numbers" in a Playground another Playground. The answer lands at the end of that section, not at the bottom
+of the panel, and everything above it, a running Playground included, stays as it was.
+
 ## 🧪 Examples & Playground
+
+<p align="center"><img src="docs/media/playground.png" alt="Examples and Playground for insertion sort: worked examples, the Items input, and stepping inside insertAt, with the current line and values shown in the editor"></p>
 
 Click 🧪 **Examples & Playground** under an explanation, or right-click a method → **Examples & Playground with
 Claude**.
@@ -132,20 +146,29 @@ Claude**.
   Click one to load it.
 - **Controls** for the method's inputs (sliders, checkboxes, dropdowns) with realistic ranges from the code. Set
   your own values any time; the outputs update instantly.
-- **Step through it like a debugger:** ⏮ ◀ ▶ ⏭ (or ← →) walk the steps. The original code is shown with an
-  **▶ arrow on the current line**, **inline values** after each executed line (`d = 4000`), a note on what the line
-  does, and the variables with the ones that just changed highlighted.
-- **Step in editor:** mirrors each step into your real source file, with the current line highlighted, an arrow in
-  the gutter, and the values as faint text after the lines.
+- **Step through it in your editor, like a debugger:** **↓ Into**, **→ Over**, **↑ Out**, **◀ Back**,
+  **⇥ To cursor**, or the step slider. Your real source file shows the **current line** highlighted with an arrow,
+  and the **values** each executed line set (`d = 4000`) as faint text after it. The Playground shows what the step
+  did, the variables (those that just changed highlighted) and the **call stack**. **■ Stop** clears the editor.
 - **Honest about itself:** it runs a JavaScript copy Claude wrote, shows that copy, links to the original, and lists
   what it simplified. Engine calls it can't copy become inputs with sensible defaults.
 - **Sealed off:** the copy runs in a worker with no access to VS Code, your files or the network, and is stopped if
   a run takes more than a second.
+- **Lives in the answer:** it's one of the answer's sections, folds away like the others, and stays live while you
+  add more sections below it. A saved study session brings it back working, without asking the AI again. The same
+  goes for the Plotter.
+- **Ask for more:** the prompt at the bottom of the section ("with negative numbers") builds another Playground in
+  the same section. Every section has such a prompt, for more of its kind of study.
+- **Older sessions:** a Playground saved before the controls were live shows **▶ Make it live**, which builds the
+  live one in its place.
 
 ## 📈 Plot
 
+<p align="center"><img src="docs/media/plot.png" alt="Plot of a damped spring: suggested plots, position over time with a kept curve for comparison, and sliders for the other inputs"></p>
+
 Right-click a method → **Plot with Claude**, or 📈 **Plot** under an explanation. Claude **suggests what's worth
-plotting**: "grip against slip angle, per surface", "force against load". Pick a suggestion to draw it:
+plotting**: "grip against slip angle, per surface", "force against load". Nothing is drawn until you pick a
+suggestion:
 
 - **Several curves**, including one per option of a setting (e.g. per surface, with and without boost).
 - **Sliders** for the inputs the plot doesn't sweep.
@@ -175,12 +198,15 @@ games?", "What did commit 3 do?"
 Every AI answer opens in a panel beside your code:
 
 - **Live steps** while Claude works, and a **Stop** button.
+- **Foldable sections:** Math, Pseudocode, UML, a Playground, a Plot… each in its own box; click the title to fold it.
+- **A prompt in every section** to continue that kind of study, answered inside that section.
+- **Live tools inside the answer:** Playgrounds and Plotters are sections too, and keep running while you add more.
 - **Rich answers in blocks:** text, math (KaTeX), diagrams (Mermaid) and code. Hover a block for its tools:
   diagrams ⤢ close-up, ⬇ save as SVG, ⧉ copy the source; formulas ⤢ close-up, ⧉ copy LaTeX; code ⧉ copy.
 - **Close-up view:** full screen, zoom with the mouse wheel, drag to pan.
 - **Clickable code references:** `file:line` opens the file at that line.
 - **Length slider:** Brief (a few sentences), Short, Normal or Detailed, for every following answer.
-- **🪙 Token usage:** tokens and equivalent API cost for each run and in total.
+- **Σ Token usage:** tokens and equivalent API cost for each run and in total.
 - **Export:** save the whole session as **Markdown** (renders on GitHub), a **web page** with the diagrams drawn,
   or **SVG** diagram files.
 - **Your colours:** pick the accent colour (purple, blue, green, orange, pink, teal, or your theme's).
@@ -188,8 +214,8 @@ Every AI answer opens in a panel beside your code:
 ## 📚 Study sessions
 
 Every finished AI answer is saved as a readable Markdown file and listed under **📚 Study sessions** until you delete
-it. Click one to reopen it (answer, diagrams, token usage, and the section buttons you hadn't used) without running
-the AI again. Rename it, or move it to the Trash. Sessions live in the repository (`.codestudy/sessions/`, to commit
+it. Click one to reopen it (answer, diagrams, token usage, working Playgrounds and Plotters, and the section buttons
+you hadn't used) without running the AI again. Rename it, or move it to the Trash. Sessions live in the repository (`.codestudy/sessions/`, to commit
 and share, or to add to `.gitignore`) or in private VS Code storage, your choice.
 
 ## AI: Claude Code or a local model
@@ -223,14 +249,14 @@ Each review keeps its own edit history. No server, no account, no database.
 
 ## Settings
 
-| Setting | What it does |
-|---|---|
-| **AI Provider** | **Claude Code**, or **LM Studio** for a local model. Menu names follow it |
-| **Response Length** | Brief / Short / Normal / Detailed; also the slider in the answer panel |
-| **Claude Path / Model** | where the `claude` program is, and the model for CodeStudy's runs |
-| **LM Studio URL / Model** | where LM Studio's server runs, and which loaded model to use |
-| **Accent Colour** | the colour of the answer panel, Playground and Plotter |
-| **Study sessions › Location** | in the repository, or private to you |
+| Setting                       | What it does                                                              |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| **AI Provider**               | **Claude Code**, or **LM Studio** for a local model. Menu names follow it |
+| **Response Length**           | Brief / Short / Normal / Detailed; also the slider in the answer panel    |
+| **Claude Path / Model**       | where the `claude` program is, and the model for CodeStudy's runs         |
+| **LM Studio URL / Model**     | where LM Studio's server runs, and which loaded model to use              |
+| **Accent Colour**             | the colour of the answer panel, Playground and Plotter                    |
+| **Study sessions › Location** | in the repository, or private to you                                      |
 
 ## Privacy and safety
 

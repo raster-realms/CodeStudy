@@ -53,7 +53,7 @@ export class ClaudeCodeProvider implements AiProvider {
         case "init":
           return { kind: "init", toolsConnected: e.mcpConnected, toolsStatus: e.mcpStatus };
         case "tool":
-          return { kind: "tool", name: e.name.replace(/^mcp__codestudy__/, ""), step: describeTool(e.name, e.input) };
+          return { kind: "tool", name: e.name.replace(/^mcp__codestudy__/, ""), step: describeTool(e.name, e.input, req.cwd) };
         case "text":
           lastText = e.text;
           return e;

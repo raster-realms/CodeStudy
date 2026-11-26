@@ -42,11 +42,17 @@ export function parsePlotSpec(answer: string): { spec: PlotSpec } | { error: str
   return { spec: { ...port.port, plots } };
 }
 
-/** What the answer panel shows instead of the raw spec. */
+/** What the answer shows above the live Plotter instead of the raw spec: its heading and what it does. */
 export function describePlotSpec(spec: PlotSpec): string {
+  return `## 📈 Plot: ${spec.title}
+${spec.plots.length} suggested plot(s). Pick one, and move the sliders to see the curves change.`;
+}
+
+/** The Plotter in writing, for exports (which can't run it): the suggested plots. */
+export function summarizePlotSpec(spec: PlotSpec): string {
   const label = (name: string) => spec.inputs.find((i) => i.name === name)?.label ?? spec.outputs.find((o) => o.name === name)?.label ?? name;
   const plots = spec.plots
     .map((p) => `- **${p.title}**: ${p.ys.map(label).join(", ")} against ${label(p.x)}${p.compare ? `, per ${label(p.compare)}` : ""}${p.why ? `. ${p.why}` : ""}`)
     .join("\n");
-  return `## 📈 Plot\nOpened **${spec.title}** beside this answer with ${spec.plots.length} suggested plot(s):\n\n${plots}`;
+  return `Suggested plots:\n\n${plots}`;
 }

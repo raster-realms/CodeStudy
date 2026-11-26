@@ -29,7 +29,12 @@ async function main() {
   let result;
   const review = /Review CodeStudy review (cr-[0-9a-f]+)/.exec(prompt);
   const oneFile = /Review one file of CodeStudy review (cr-[0-9a-f]+): `([^`]+)`/.exec(prompt);
-  if (oneFile) {
+  const sectionAsk = /You're continuing one section of a study[\s\S]*The section is "([^"]+)"[\s\S]*The user asks, in this section: (.*)/.exec(prompt);
+  if (sectionAsk) {
+    // A section's prompt: answered in that section, under a ### heading (a ## one would be turned into ###).
+    result = `## ${sectionAsk[2]}
+More about ${sectionAsk[1]}: $$w = 3$$`;
+  } else if (oneFile) {
     await call("get_review", { reviewId: oneFile[1] });
     await call("get_diff", { reviewId: oneFile[1], path: oneFile[2] });
     await call("add_comment", { reviewId: oneFile[1], path: oneFile[2], startLine: 2, body: "File finding", severity: "question" });
@@ -48,8 +53,10 @@ async function main() {
       ],
       outputs: [{ name: "doubled", label: "Doubled" }],
       code:
-        "function run(input) {\n  if (input.hang) while (true) {}\n  const trace = [{ line: 1, note: 'enter speed()', vars: { speed: input.speed } }];\n" +
-        "  const doubled = input.speed * 2;\n  trace.push({ line: 2, note: 'double it', vars: { doubled } });\n  return { doubled, trace };\n}",
+        // Steps: line 1 in speed(), line 2 inside a called helper (depth 1), line 3 back in speed().
+        "function run(input) {\n  if (input.hang) while (true) {}\n  const trace = [{ line: 1, fn: 'speed', depth: 0, note: 'enter speed()', vars: { speed: input.speed } }];\n" +
+        "  const doubled = input.speed * 2;\n  trace.push({ line: 2, fn: 'double', depth: 1, note: 'double it', vars: { doubled } });\n" +
+        "  trace.push({ line: 3, fn: 'speed', depth: 0, note: 'return it', vars: {} });\n  return { doubled, trace };\n}",
       examples: [
         { name: "Slow", kind: "typical", description: "a gentle start", values: { speed: 10 }, expected: "doubled = 20" },
         { name: "Fast", kind: "edge", description: "near the top", values: { speed: 90 }, expected: "doubled = 180" },

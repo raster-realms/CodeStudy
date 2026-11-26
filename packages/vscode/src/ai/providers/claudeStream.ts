@@ -96,8 +96,20 @@ function resultText(content: unknown): string {
   return "";
 }
 
-/** A short human description of a tool call, for the progress list. */
-export function describeTool(name: string, input: Record<string, unknown>): string {
+/** `file` relative to `root` when it's inside it ("C:\repo\src\a.ts" → "src/a.ts"), else unchanged. */
+export function relativeTo(root: string | undefined, file: string): string {
+  if (!root) return file;
+  const norm = (p: string) => p.replace(/\\/g, "/");
+  const base = norm(root).replace(/\/+$/, "") + "/";
+  const f = norm(file).replace(/\/+$/, "") + "/";
+  return f.toLowerCase().startsWith(base.toLowerCase()) ? f.slice(base.length).replace(/\/$/, "") : file;
+}
+
+/**
+ * A short human description of a tool call, for the progress list. File paths inside `root` (the repository) are
+ * shown relative to it: shorter, and they don't show where the repository sits on your disk.
+ */
+export function describeTool(name: string, input: Record<string, unknown>, root?: string): string {
   const s = (k: string) => (typeof input[k] === "string" ? (input[k] as string) : "");
   const tool = name.startsWith("mcp__codestudy__") ? name.slice("mcp__codestudy__".length) : name;
   switch (tool) {
@@ -118,11 +130,11 @@ export function describeTool(name: string, input: Record<string, unknown>): stri
     case "set_review_summary":
       return "Writing the review summary";
     case "Read":
-      return `Reading ${s("file_path")}`;
+      return `Reading ${relativeTo(root, s("file_path"))}`;
     case "Grep":
       return `Searching for "${s("pattern")}"`;
     case "Glob":
-      return `Finding files ${s("pattern")}`;
+      return `Finding files ${s("pattern")}${s("path") ? ` in ${relativeTo(root, s("path")) || "the repository"}` : ""}`;
     default:
       return tool;
   }

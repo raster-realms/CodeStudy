@@ -68,4 +68,12 @@ describe("StreamParser", () => {
     expect(describeTool("mcp__codestudy__get_diff", { path: "a.ts" })).toBe("Reading diff of a.ts");
     expect(describeTool("Grep", { pattern: "speed(" })).toBe('Searching for "speed("');
   });
+
+  it("shows files inside the repository relative to it, not where it sits on disk", () => {
+    const root = "C:\\Users\\me\\AppData\\Local\\Temp\\demo";
+    expect(describeTool("Read", { file_path: "C:\\Users\\me\\AppData\\Local\\Temp\\demo\\src\\search.ts" }, root)).toBe("Reading src/search.ts");
+    expect(describeTool("Read", { file_path: "c:/users/me/appdata/local/temp/demo/search.ts" }, root)).toBe("Reading search.ts");
+    expect(describeTool("Read", { file_path: "/home/me/other/x.ts" }, "/home/me/repo")).toBe("Reading /home/me/other/x.ts");
+    expect(describeTool("Glob", { pattern: "**/*.ts", path: "/home/me/repo" }, "/home/me/repo/")).toBe("Finding files **/*.ts in the repository");
+  });
 });

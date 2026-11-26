@@ -34,8 +34,6 @@ export function activate(context: vscode.ExtensionContext) {
 
   registerAiCommands(context, refreshEverything, sessions);
   const licensing = new Licensing(context);
-  // Not in the integration tests: there the welcome question would sit over every step.
-  if (!process.env.CODESTUDY_TEST_REVIEW) licensing.greet();
   context.subscriptions.push(
     sessions,
     licensing,

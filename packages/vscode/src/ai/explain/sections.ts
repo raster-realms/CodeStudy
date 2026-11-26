@@ -47,10 +47,15 @@ main fields and methods, its base classes and interfaces, and the classes it tal
 creates), with the relationship type (inheritance, composition, association, dependency). Find them with Read and
 Grep; only include classes you verified. Keep it under about 15 classes. After the diagram, 2 to 4 bullets on the
 most important relationships, citing \`path:line\`.`
-        : `Write only a "## UML" section: a Mermaid \`sequenceDiagram\` in a \`\`\`mermaid block showing what this code
-calls, in order, and what calls it (one caller is enough), with the objects or classes involved as participants.
-Find them with Read and Grep; only include calls you verified. If a class diagram of the types it uses would say
-more, use a \`classDiagram\` instead. After the diagram, 2 to 4 bullets on the key interactions, citing \`path:line\`.`,
+        : `Write only a "## UML" section showing how classes and objects interact around this code: not its algorithm.
+Use a Mermaid \`sequenceDiagram\` in a \`\`\`mermaid block whose participants are classes, objects or modules, and
+whose messages are the calls between them (what calls this code, and which other classes or objects it calls, with
+what it gets back). Leave out its inner steps: no loops, branches or local arithmetic, no self-calls for lines of
+the algorithm (Pseudocode and Math cover those). If a \`classDiagram\` of the types it works with shows the
+relationships better, use that instead. Find them with Read and Grep; only include what you verified.
+If the code interacts with no other class or object (a self-contained algorithm), don't draw a diagram: say so in
+one sentence and name where it is called from, if anywhere. After a diagram, 2 to 4 bullets on the key interactions,
+citing \`path:line\`.`,
   },
 ];
 

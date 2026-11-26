@@ -1,4 +1,4 @@
-// A small line chart on a canvas, for the Plotter: several curves, axes with their ranges, a legend, and a crosshair
+// A small line chart on a canvas, for the Plotter (tools/plot.js): several curves, axes with their ranges, a legend, and a crosshair
 // readout. No libraries.
 // @ts-check
 

@@ -1,5 +1,5 @@
 // Runs an AI-written port in a Web Worker: no DOM, no VS Code API, no network (the page's CSP), and every call has a
-// time limit, after which the worker is restarted. Used by the Playground and the Plotter.
+// time limit, after which the worker is restarted. Used by the Playground and the Plotter (tools/).
 // @ts-check
 
 window.CodeStudyPort = {
