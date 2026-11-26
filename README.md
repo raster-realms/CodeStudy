@@ -16,13 +16,13 @@ your assistant again, rather than an autopilot.
 
 ## Contents
 
+- [Explain with Claude](#explain-with-claude)
+- [🧪 Examples \& Playground](#-examples--playground)
+- [📈 Plot](#-plot)
 - [Code reviews](#code-reviews)
 - [Comments](#comments)
 - [The sidebar](#the-sidebar)
 - [Review with Claude](#review-with-claude)
-- [Explain with Claude](#explain-with-claude)
-- [🧪 Examples \& Playground](#-examples--playground)
-- [📈 Plot](#-plot)
 - [Why is this line like this?](#why-is-this-line-like-this)
 - [Blame](#blame)
 - [Ask about a review](#ask-about-a-review)
@@ -37,71 +37,6 @@ your assistant again, rather than an autopilot.
 - [License](#license)
 
 ---
-
-## Code reviews
-
-A review is a named set of changes to go through, stored in your own git repository.
-
-<p align="center"><img src="docs/media/review.png" alt="A review in CodeStudy: the side bar with reviews and study sessions, a side-by-side diff with a human question and an AI suggestion"></p>
-
-| Review a…        | What it covers                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------- |
-| **Commit**       | one commit against its parent                                                                 |
-| **Branch**       | everything a branch changed since it split from another (e.g. `feature/drift` against `main`) |
-| **File history** | every commit that ever touched one file, following renames                                    |
-
-- **Side-by-side diffs** for every changed file: base on the left, the review's latest version on the right.
-- **Compare any two revisions** inside a review, e.g. what commit 3 of a branch did to one file.
-- Diffs are read-only snapshots served straight from git, so they never change under you while you work.
-
-## Comments
-
-- **Line comments** on any line or range in a review diff, in markdown.
-- **Threads** with replies, typed as 📝 **Note**, ❓ **Question** or 🐞 **Defect**.
-- **Resolve and reopen** threads; replying to a resolved thread reopens it.
-- **AI suggestions:** comments Claude writes arrive as ✨ suggestions. **Accept** turns one into a normal comment;
-  **Dismiss** hides it but keeps it in the review's history.
-- Every change is saved to the review in git immediately.
-
-## The sidebar
-
-Click the CodeStudy icon in the activity bar. It works like a mailbox: four folders, always shown with counts.
-
-```
-📌 Tracking          1
-📋 Reviews           4
-   └─ feature/drift → main     cr-1a2b · 3/10 reviewed · 5 commits
-      ├─ Car/Steering.cs       M · 💬 3 · 1 open
-      ├─ Car/Tire.cs           M
-      ├─ ✓ Reviewed            3
-      └─ 💬 Questions & AI reviews  2
-📚 Study sessions   12
-🗑 Trash             2
-```
-
-- **＋ New Review**, ✨ **Review with Claude** and ⟳ **Refresh** in the title bar.
-- **Colour-coded reviews:** purple ✨ = AI suggestions waiting, yellow = open threads, green = all resolved.
-- **✅ Mark files as reviewed:** they move into the review's **✓ Reviewed** folder, so the files still to look at stay
-  on top. The review shows your progress ("3/10 reviewed"). Marks are personal: they don't change anyone else's view.
-- **💬 Comment counts** on every file, and how many of its threads are still open.
-- **💬 Questions & AI reviews:** a review's own Claude answers (Review with Claude, Review This File, Ask) are kept
-  inside that review, ready to reopen. 📚 Study sessions holds the answers about code (Explain, Playground, Plot, Why).
-- **📌 Track** a review to pin it in **Tracking**. Tracking is personal too.
-- **🗑 Trash** reviews and study sessions you're done with. From the Trash: **Restore**, **Delete Permanently**
-  (after a confirmation), or **Empty Trash**.
-- Select several rows with Ctrl/Shift+click to mark, track, trash or restore them together.
-
-## Review with Claude
-
-Claude reads the review's diffs, the surrounding code and the history, then:
-
-- **Comments only on real issues** (bugs, risky changes, unclear code), not style nitpicks.
-- **Writes the review summary:** what changed, the risks, and where a human should look first.
-- **Big branches:** over 40 files, you choose between Claude picking the 15–25 riskiest files or you picking one
-  file to review in depth.
-- **Review one file:** from a file in the sidebar or from its open diff.
-
-You watch each step live: "Reading diff of car.cs", "Commenting on car.cs:42"…
 
 ## Explain with Claude
 
@@ -176,6 +111,71 @@ suggestion:
 - **📌 Keep curve** to compare before and after moving a slider.
 
 It uses the same sealed-off JavaScript copy as the Playground.
+
+## Code reviews
+
+A review is a named set of changes to go through, stored in your own git repository.
+
+<p align="center"><img src="docs/media/review.png" alt="A review in CodeStudy: the side bar with reviews and study sessions, a side-by-side diff with a human question and an AI suggestion"></p>
+
+| Review a…        | What it covers                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| **Commit**       | one commit against its parent                                                                 |
+| **Branch**       | everything a branch changed since it split from another (e.g. `feature/drift` against `main`) |
+| **File history** | every commit that ever touched one file, following renames                                    |
+
+- **Side-by-side diffs** for every changed file: base on the left, the review's latest version on the right.
+- **Compare any two revisions** inside a review, e.g. what commit 3 of a branch did to one file.
+- Diffs are read-only snapshots served straight from git, so they never change under you while you work.
+
+## Comments
+
+- **Line comments** on any line or range in a review diff, in markdown.
+- **Threads** with replies, typed as 📝 **Note**, ❓ **Question** or 🐞 **Defect**.
+- **Resolve and reopen** threads; replying to a resolved thread reopens it.
+- **AI suggestions:** comments Claude writes arrive as ✨ suggestions. **Accept** turns one into a normal comment;
+  **Dismiss** hides it but keeps it in the review's history.
+- Every change is saved to the review in git immediately.
+
+## The sidebar
+
+Click the CodeStudy icon in the activity bar. It works like a mailbox: four folders, always shown with counts.
+
+```
+📌 Tracking          1
+📋 Reviews           4
+   └─ feature/drift → main     cr-1a2b · 3/10 reviewed · 5 commits
+      ├─ Car/Steering.cs       M · 💬 3 · 1 open
+      ├─ Car/Tire.cs           M
+      ├─ ✓ Reviewed            3
+      └─ 💬 Questions & AI reviews  2
+📚 Study sessions   12
+🗑 Trash             2
+```
+
+- **＋ New Review**, ✨ **Review with Claude** and ⟳ **Refresh** in the title bar.
+- **Colour-coded reviews:** purple ✨ = AI suggestions waiting, yellow = open threads, green = all resolved.
+- **✅ Mark files as reviewed:** they move into the review's **✓ Reviewed** folder, so the files still to look at stay
+  on top. The review shows your progress ("3/10 reviewed"). Marks are personal: they don't change anyone else's view.
+- **💬 Comment counts** on every file, and how many of its threads are still open.
+- **💬 Questions & AI reviews:** a review's own Claude answers (Review with Claude, Review This File, Ask) are kept
+  inside that review, ready to reopen. 📚 Study sessions holds the answers about code (Explain, Playground, Plot, Why).
+- **📌 Track** a review to pin it in **Tracking**. Tracking is personal too.
+- **🗑 Trash** reviews and study sessions you're done with. From the Trash: **Restore**, **Delete Permanently**
+  (after a confirmation), or **Empty Trash**.
+- Select several rows with Ctrl/Shift+click to mark, track, trash or restore them together.
+
+## Review with Claude
+
+Claude reads the review's diffs, the surrounding code and the history, then:
+
+- **Comments only on real issues** (bugs, risky changes, unclear code), not style nitpicks.
+- **Writes the review summary:** what changed, the risks, and where a human should look first.
+- **Big branches:** over 40 files, you choose between Claude picking the 15–25 riskiest files or you picking one
+  file to review in depth.
+- **Review one file:** from a file in the sidebar or from its open diff.
+
+You watch each step live: "Reading diff of car.cs", "Commenting on car.cs:42"…
 
 ## Why is this line like this?
 
@@ -275,14 +275,24 @@ Each review keeps its own edit history. No server, no account, no database.
   - [Claude Code](https://docs.anthropic.com/en/docs/claude-code), installed and signed in (`claude`, then `/login`), or
   - [LM Studio](https://lmstudio.ai) with its server started and a model loaded (ideally one that supports tool use)
 
+**Install the ready-made extension:** download `codestudy.vsix` from the latest
+[release](../../releases/latest), then in VS Code open the Extensions view, click **⋯** at the top, and choose
+**Install from VSIX…**. Or from a terminal:
+
+```bash
+code --install-extension codestudy.vsix
+```
+
+Open a git repository in VS Code and click the CodeStudy icon in the activity bar.
+
+**Or build it yourself:**
+
 ```bash
 npm install
 npm run build
 npm run package -w codestudy
 code --install-extension packages/vscode/codestudy.vsix
 ```
-
-Open a git repository in VS Code and click the CodeStudy icon in the activity bar.
 
 **More:** the [user guide](docs/user-guide.md) covers every command, setting and troubleshooting step; the
 [architecture notes](docs/architecture.md) are for contributors.
