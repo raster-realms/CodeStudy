@@ -30,7 +30,14 @@ async function main() {
   const review = /Review CodeStudy review (cr-[0-9a-f]+)/.exec(prompt);
   const oneFile = /Review one file of CodeStudy review (cr-[0-9a-f]+): `([^`]+)`/.exec(prompt);
   const sectionAsk = /You're continuing one section of a study[\s\S]*The section is "([^"]+)"[\s\S]*The user asks, in this section: (.*)/.exec(prompt);
-  if (sectionAsk) {
+  const freeAsk = /The user asks about the code in this repository: (.*)/.exec(prompt);
+  if (freeAsk) {
+    // Ask Claude…: a short answer, then a section of its own.
+    result = `Short answer to: ${freeAsk[1]}
+
+## Details
+More about it.`;
+  } else if (sectionAsk) {
     // A section's prompt: answered in that section, under a ### heading (a ## one would be turned into ###).
     result = `## ${sectionAsk[2]}
 More about ${sectionAsk[1]}: $$w = 3$$`;

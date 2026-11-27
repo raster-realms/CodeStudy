@@ -1,17 +1,50 @@
 {
   "name": "codestudy",
   "displayName": "CodeStudy",
-  "description": "Crucible-style code review with AI understanding on top.",
-  "version": "0.0.1",
-  "publisher": "codestudy",
+  "description": "Stop vibing. Start understanding. Study and review code in VS Code: AI explanations with math and diagrams, debugger-style playgrounds you step through, and live plots.",
+  "version": "0.1.0",
+  "publisher": "raster-realms",
   "license": "MIT",
+  "icon": "media/logo.png",
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/raster-realms/CodeStudy.git"
+  },
+  "homepage": "https://github.com/raster-realms/CodeStudy#readme",
+  "bugs": {
+    "url": "https://github.com/raster-realms/CodeStudy/issues"
+  },
+  "categories": [
+    "Education",
+    "AI",
+    "Visualization",
+    "SCM Providers"
+  ],
+  "keywords": [
+    "code review",
+    "explain code",
+    "understand code",
+    "study",
+    "learning",
+    "education",
+    "ai",
+    "claude",
+    "playground",
+    "debugger",
+    "step through",
+    "plot",
+    "uml",
+    "pseudocode",
+    "git",
+    "mcp"
+  ],
   "engines": {
     "vscode": "^1.95.0"
   },
-  "categories": [
-    "Other",
-    "SCM Providers"
-  ],
   "main": "./dist/extension.js",
   "activationEvents": [
     "workspaceContains:.git"
@@ -103,6 +136,12 @@
       {
         "command": "codestudy.claude.ask",
         "title": "💬 Ask Claude about This Review",
+        "category": "CodeStudy",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "codestudy.claude.askAnything",
+        "title": "💬 Ask Claude…",
         "category": "CodeStudy",
         "icon": "$(comment-discussion)"
       },
@@ -207,6 +246,12 @@
         "command": "codestudy.ai.explain",
         "title": "💡 Explain with AI",
         "icon": "$(sparkle)"
+      },
+      {
+        "category": "CodeStudy",
+        "command": "codestudy.ai.askAnything",
+        "title": "💬 Ask AI…",
+        "icon": "$(comment-discussion)"
       },
       {
         "category": "CodeStudy",
@@ -336,6 +381,16 @@
         },
         {
           "command": "codestudy.ai.review",
+          "when": "view == codestudy.reviews && config.codestudy.ai.provider != 'claudeCode'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "codestudy.claude.askAnything",
+          "when": "view == codestudy.reviews && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "codestudy.ai.askAnything",
           "when": "view == codestudy.reviews && config.codestudy.ai.provider != 'claudeCode'",
           "group": "navigation@2"
         },
@@ -692,6 +747,14 @@
         {
           "command": "codestudy.file.markUnreviewed",
           "when": "false"
+        },
+        {
+          "command": "codestudy.claude.askAnything",
+          "when": "config.codestudy.ai.provider == 'claudeCode'"
+        },
+        {
+          "command": "codestudy.ai.askAnything",
+          "when": "config.codestudy.ai.provider != 'claudeCode'"
         }
       ],
       "comments/commentThread/context": [
@@ -736,6 +799,16 @@
         }
       ],
       "editor/context": [
+        {
+          "command": "codestudy.claude.askAnything",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "group": "0_codestudy@0"
+        },
+        {
+          "command": "codestudy.ai.askAnything",
+          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "group": "0_codestudy@0"
+        },
         {
           "command": "codestudy.claude.explain",
           "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
@@ -1005,7 +1078,7 @@
   },
   "scripts": {
     "build": "tsc -p . --noEmit && node build.mjs",
-    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --out codestudy.vsix",
+    "package": "npm run build && node store-readme.mjs && vsce package --no-dependencies --out codestudy.vsix",
     "test:ext": "npm run build && node test/runTest.mjs",
     "test": "vitest run"
   },
@@ -1023,10 +1096,5 @@
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
     "vitest": "^2.1.9"
-  },
-  "icon": "media/logo.png",
-  "galleryBanner": {
-    "color": "#4f46e5",
-    "theme": "dark"
   }
 }

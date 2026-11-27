@@ -23,7 +23,7 @@ exports.run = async function run() {
   const store = new ReviewStore(new Git(repo));
   const stored = async () => (await store.load(reviewId)).threads;
 
-  const ext = vscode.extensions.getExtension("codestudy.codestudy");
+  const ext = vscode.extensions.getExtension("raster-realms.codestudy");
   assert.ok(ext, "extension is loaded");
   await ext.activate();
 
@@ -277,6 +277,15 @@ exports.run = async function run() {
   assert.match(answer.markdown, /### with negative speeds\n[^\n]*\n\n<!-- codestudy-tool 2 -->\n\n## 📈 Plot/, "inside the Playground section");
   assert.equal((await vscode.commands.executeCommand("codestudy._plot")).plot, "Both outputs against speed", "the Plotter kept its plot");
   console.log("ok - section prompts answer inside their section");
+
+  // 7b6. Ask Claude…: a study session that starts from your own question, with sections and their prompts.
+  await vscode.commands.executeCommand("codestudy.claude.askAnything", "How does speed work?");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.status, "done", answer.statusText);
+  assert.match(answer.markdown, /^Short answer to: How does speed work\?\n\n## Details\nMore about it\./);
+  const freeAskLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  assert.match(freeAskLog.prompt, /The user asks about the code in this repository: How does speed work\?/);
+  console.log("ok - Ask Claude… starts a study session from your own question");
 
   // 7c. No selection: the method around the cursor is found (braces here, no language server), selected, explained.
   let ed = await vscode.window.showTextDocument(doc);

@@ -99,6 +99,7 @@ packages/
         review/          commands.ts · prompts.ts      Review, Review This File, Ask
         explain/         commands.ts · prompts.ts · sections.ts · target.ts · scope.ts
         followUp/        commands.ts · prompts.ts: the prompt at the bottom of every section
+        ask/             commands.ts · prompts.ts      Ask Claude…: a study session from your own question
         why/             commands.ts · prompts.ts      Why Is This Line Like This?
         port/            portSpec.ts · prompts.ts · runSpec.ts: what the Playground and the Plotter share
         playground/      commands.ts · prompts.ts · spec.ts · editorStepper.ts

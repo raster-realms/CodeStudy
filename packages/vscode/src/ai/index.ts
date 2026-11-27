@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import type { SessionStore } from "../sessions/sessionStore.js";
+import { askCommands } from "./ask/commands.js";
 import { explainCommands, offerSections } from "./explain/commands.js";
 import { wireSectionPrompts } from "./followUp/commands.js";
 import { playgroundCommands } from "./playground/commands.js";
@@ -9,7 +10,7 @@ import { AiRunner } from "./runner.js";
 import { whyCommands } from "./why/commands.js";
 
 /** Commands that exist as codestudy.claude.<name> and as a provider-neutral twin codestudy.ai.<name>. */
-const AI_COMMANDS = ["review", "reviewFile", "ask", "explain", "explainLine", "explainMethod", "explainClass", "whyLine", "playground", "plot"];
+const AI_COMMANDS = ["review", "reviewFile", "ask", "askAnything", "explain", "explainLine", "explainMethod", "explainClass", "whyLine", "playground", "plot"];
 
 /**
  * Registers every AI command. `onReviewsChanged` is called when a run may have changed reviews (comments, summary).
@@ -20,6 +21,7 @@ export function registerAiCommands(context: vscode.ExtensionContext, onReviewsCh
   runner.onPanel = (panel) => wireSectionPrompts(runner, panel);
   context.subscriptions.push(
     ...reviewCommands(runner),
+    ...askCommands(runner),
     ...explainCommands(runner),
     ...whyCommands(runner),
     ...playgroundCommands(runner),

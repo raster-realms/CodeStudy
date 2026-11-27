@@ -410,6 +410,15 @@ first one.
 Study sessions saved before the Playground and the Plotter were live show them as text only. When you reopen one,
 the **🧪 Examples & Playground** and **📈 Plot** buttons are offered again so you can build live ones.
 
+### Ask anything
+
+**💬 Ask Claude…** (right-click menu, the CodeStudy side bar's title bar, or Ctrl+Shift+P → **CodeStudy: Ask
+Claude…**) starts a study session from a question of your own about the repository. Select some code first to ask
+about it: the selection goes with the question, and afterwards the section buttons (Math, Pseudocode, Examples &
+Playground, Plot, Where it's used, UML) are offered for it. Claude looks things up in the repository, cites code as
+`path:line`, and answers in short first, then in sections you can fold and ask follow-ups in. With a local model the
+command is **💬 Ask AI…**.
+
 ## 10. Why is this line like this?
 
 Right-click a line → **Why Is This Line Like This?**

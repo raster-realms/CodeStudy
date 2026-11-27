@@ -19,6 +19,7 @@ your assistant again, rather than an autopilot.
 - [Explain with Claude](#explain-with-claude)
 - [🧪 Examples \& Playground](#-examples--playground)
 - [📈 Plot](#-plot)
+- [💬 Ask anything](#-ask-anything)
 - [Code reviews](#code-reviews)
 - [Comments](#comments)
 - [The sidebar](#the-sidebar)
@@ -111,6 +112,16 @@ suggestion:
 - **📌 Keep curve** to compare before and after moving a slider.
 
 It uses the same sealed-off JavaScript copy as the Playground.
+
+## 💬 Ask anything
+
+Start a study session from your own question: **💬 Ask Claude…** in the right-click menu, the CodeStudy side bar's
+title bar, or the command palette. Type anything about the repository ("How does a saved car get loaded back?").
+Code you have selected goes with the question.
+
+The answer works like any other: a short, direct answer first, then its parts as sections you can fold, each with
+its own prompt for follow-ups. It's saved under 📚 Study sessions. With code selected, the section buttons
+(🧮 Math, 🧪 Examples & Playground, 📈 Plot…) are offered for that code too.
 
 ## Code reviews
 
