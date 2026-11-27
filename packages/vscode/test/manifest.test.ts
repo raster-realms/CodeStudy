@@ -48,6 +48,6 @@ describe("manifest", () => {
     const sections = [pkg.contributes.configuration].flat();
     const setting = sections.map((s: any) => s.properties["codestudy.ai.responseLength"]).find(Boolean);
     expect(setting.enum).toEqual([...RESPONSE_LENGTHS]);
-    expect(setting.default).toBe("normal");
+    expect(setting.default).toBe("brief");
   });
 });

@@ -131,8 +131,8 @@ exports.run = async function run() {
   assert.match(explainLog.prompt, /`car\.ts:1-3`/);
   assert.match(explainLog.prompt, new RegExp(`at commit ${head.slice(0, 7)} \\(in review ${reviewId}\\)`));
   assert.match(explainLog.prompt, /return 2;/);
-  assert.match(explainLog.prompt, /ONE paragraph \(3 to 5 sentences/, "normal length by default");
-  assert.doesNotMatch(explainLog.prompt, /Length:/, "no length rule at normal length");
+  assert.match(explainLog.prompt, /ONE paragraph \(2 to 3 sentences/, "brief by default");
+  assert.match(explainLog.prompt, /Length: brief\./, "the brief length rule by default");
   assert.deepEqual(answer.actions, ["pseudo", "math", "playground", "plot", "used", "uml"], "section buttons offered");
   console.log("ok - Explain with Claude gives one paragraph and section buttons");
 
@@ -142,7 +142,7 @@ exports.run = async function run() {
   await vscode.commands.executeCommand("codestudy._answerAction", "math");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.equal(answer.status, "done", answer.statusText);
-  assert.match(answer.markdown, /^Linear interpolation[\s\S]*## Math/);
+  assert.match(answer.markdown, /^## 💬 Chat\nLinear interpolation[\s\S]*## Math/, "the paragraph is the Chat section");
   assert.deepEqual(answer.actions, ["playground", "plot", "used", "uml"], "used buttons go away");
   // Token usage: three runs so far (explanation, Pseudocode, Math), 1,000 in / 100 out each in the stand-in.
   assert.equal(answer.usage.badge, "Σ 3.3k tokens · $0.04");
@@ -278,13 +278,20 @@ exports.run = async function run() {
   assert.equal((await vscode.commands.executeCommand("codestudy._plot")).plot, "Both outputs against speed", "the Plotter kept its plot");
   console.log("ok - section prompts answer inside their section");
 
-  // 7b6. Ask Claude…: a study session that starts from your own question, with sections and their prompts.
+  // 7b6. Ask Claude…: a study session that starts from your own question as a Chat section. With nothing selected,
+  //      the answer names the code it's about, and the section buttons are offered for that code.
+  const plain = vscode.window.activeTextEditor;
+  if (plain) plain.selection = new vscode.Selection(0, 0, 0, 0);
   await vscode.commands.executeCommand("codestudy.claude.askAnything", "How does speed work?");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.equal(answer.status, "done", answer.statusText);
-  assert.match(answer.markdown, /^Short answer to: How does speed work\?\n\n## Details\nMore about it\./);
+  assert.equal(answer.markdown, "## 💬 Chat\nShort answer to: How does speed work?", "a Chat section, without the FOCUS line");
+  assert.deepEqual(answer.actions, ["pseudo", "math", "playground", "plot", "used", "uml"], "the same buttons as an explanation");
   const freeAskLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
   assert.match(freeAskLog.prompt, /The user asks about the code in this repository: How does speed work\?/);
+  await vscode.commands.executeCommand("codestudy._answerAction", "pseudo");
+  const pseudoLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  assert.match(pseudoLog.prompt, /`car\.ts:1-3`/, "a section button works on the code the answer was about");
   console.log("ok - Ask Claude… starts a study session from your own question");
 
   // 7c. No selection: the method around the cursor is found (braces here, no language server), selected, explained.
@@ -308,14 +315,14 @@ exports.run = async function run() {
   assert.deepEqual(answer.actions, [], "no section buttons for a line");
   console.log("ok - a single line gets only an explanation");
 
-  // 7d2. The response length setting reaches the prompt: Brief asks for a few sentences.
-  await vscode.workspace.getConfiguration("codestudy").update("ai.responseLength", "brief", vscode.ConfigurationTarget.Global);
+  // 7d2. The response length setting reaches the prompt: Detailed asks for more.
+  await vscode.workspace.getConfiguration("codestudy").update("ai.responseLength", "detailed", vscode.ConfigurationTarget.Global);
   ed = await vscode.window.showTextDocument(doc);
   ed.selection = new vscode.Selection(1, 4, 1, 4);
   await vscode.commands.executeCommand("codestudy.claude.explain");
   fakeLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
-  assert.match(fakeLog.prompt, /ONE paragraph \(2 to 3 sentences/);
-  assert.match(fakeLog.prompt, /Length: brief\. The whole answer is a few sentences/);
+  assert.match(fakeLog.prompt, /ONE paragraph \(6 to 8 sentences/);
+  assert.match(fakeLog.prompt, /Length: detailed\. Be thorough/);
   await vscode.workspace.getConfiguration("codestudy").update("ai.responseLength", undefined, vscode.ConfigurationTarget.Global);
   console.log("ok - response length setting");
 
@@ -354,7 +361,7 @@ exports.run = async function run() {
   await vscode.commands.executeCommand("codestudy.ai.explain");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.equal(answer.status, "done", `${answer.statusText}\n${answer.markdown}`);
-  assert.equal(answer.markdown, "Local answer. Tools worked: true.");
+  assert.equal(answer.markdown, "## 💬 Chat\nLocal answer. Tools worked: true.");
   assert.deepEqual(answer.steps, ["Reading car.ts", "Reading car.ts at HEAD"]);
   assert.equal(answer.usage.badge, "Σ 1.1k tokens", "tokens counted, no cost for a local model");
   await cfg.update("ai.provider", undefined, vscode.ConfigurationTarget.Global);

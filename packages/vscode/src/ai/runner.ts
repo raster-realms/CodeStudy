@@ -5,6 +5,7 @@ import { AnswerPanel } from "./panel/answerPanel.js";
 import { AiToolNotFoundError, type AiEvent, type AiProvider } from "./providers/provider.js";
 import { currentLength, currentProvider } from "./settings.js";
 import { SYSTEM_PROMPT } from "./systemPrompt.js";
+import { openCitation } from "./citations.js";
 import type { Session } from "../sessions/sessionFile.js";
 import type { SessionStore } from "../sessions/sessionStore.js";
 import type { CodeSelection } from "./explain/prompts.js";
@@ -166,17 +167,4 @@ function offerSettings(provider: AiProvider) {
       const setting = pick === "Set Path" ? provider.pathSetting : pick && "codestudy.ai.provider";
       if (setting) void vscode.commands.executeCommand("workbench.action.openSettings", setting);
     });
-}
-
-/** Opens a `path:line` citation from an answer in the editor. */
-async function openCitation(root: string, target: string) {
-  const m = /^(.*):(\d+)$/.exec(target);
-  if (!m) return;
-  try {
-    const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.Uri.file(root), m[1]));
-    const line = Math.max(0, Math.min(Number(m[2]) - 1, doc.lineCount - 1));
-    await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, selection: new vscode.Range(line, 0, line, 0) });
-  } catch {
-    vscode.window.showWarningMessage(`CodeStudy: ${m[1]} is not in the working tree.`);
-  }
 }

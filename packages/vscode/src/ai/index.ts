@@ -3,6 +3,7 @@ import type { SessionStore } from "../sessions/sessionStore.js";
 import { askCommands } from "./ask/commands.js";
 import { explainCommands, offerSections } from "./explain/commands.js";
 import { wireSectionPrompts } from "./followUp/commands.js";
+import { snapshotProvider } from "./playground/editorStepper.js";
 import { playgroundCommands } from "./playground/commands.js";
 import { plotCommands } from "./plot/commands.js";
 import { reviewCommands } from "./review/commands.js";
@@ -21,6 +22,7 @@ export function registerAiCommands(context: vscode.ExtensionContext, onReviewsCh
   runner.onPanel = (panel) => wireSectionPrompts(runner, panel);
   context.subscriptions.push(
     ...reviewCommands(runner),
+    snapshotProvider(),
     ...askCommands(runner),
     ...explainCommands(runner),
     ...whyCommands(runner),

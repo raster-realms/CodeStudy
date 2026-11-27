@@ -348,7 +348,9 @@ examples. It appears in the answer as a section of its own, live:
 - **Outputs** of the current run.
 - **Step through, in your editor:** stepping happens in your real source file, like a debugger. The current line is
   highlighted with an arrow in the gutter, and each line that has run shows the values it set (`d = 4000`) faintly
-  after it. The file opens beside the answer if it isn't open. The buttons:
+  after it. The file opens beside the answer if it isn't open. If the file was renamed, or its lines changed since
+  the Playground was made, stepping opens a read-only copy of the code as it was explained ("… (as explained)"),
+  so the lines still match. The buttons:
 
   | Button | Key | What it does |
   |---|---|---|
@@ -413,11 +415,14 @@ the **🧪 Examples & Playground** and **📈 Plot** buttons are offered again s
 ### Ask anything
 
 **💬 Ask Claude…** (right-click menu, the CodeStudy side bar's title bar, or Ctrl+Shift+P → **CodeStudy: Ask
-Claude…**) starts a study session from a question of your own about the repository. Select some code first to ask
-about it: the selection goes with the question, and afterwards the section buttons (Math, Pseudocode, Examples &
-Playground, Plot, Where it's used, UML) are offered for it. Claude looks things up in the repository, cites code as
-`path:line`, and answers in short first, then in sections you can fold and ask follow-ups in. With a local model the
-command is **💬 Ask AI…**.
+Claude…**) starts a study session from a question of your own about the repository. Claude looks things up in the
+repository, cites code as `path:line`, and answers in a **💬 Chat** section: fold it like any other, and use its
+prompt to carry the conversation on. Explanations start with a Chat section too.
+
+Under the answer are the same buttons as under an explanation (Pseudocode, Math, Examples & Playground, Plot,
+Where it's used, UML), each adding a section of its own. Select some code first and they work on that code; with
+nothing selected, Claude names the method or class its answer is about, and they work on that. With a local model
+the command is **💬 Ask AI…**.
 
 ## 10. Why is this line like this?
 
@@ -569,7 +574,7 @@ Open **Settings** and search for `CodeStudy`.
 | Setting | Default | What it does |
 |---|---|---|
 | `codestudy.ui.accentColor` | Purple | The accent colour of the answer panel, the Playground and the Plotter: Purple, Blue, Green, Orange, Pink, Teal, or Follow my colour theme. Applies at once |
-| `codestudy.ai.responseLength` | Normal | How long AI answers are: Brief (a few sentences), Short, Normal or Detailed. Also the **Length** slider in the answer panel |
+| `codestudy.ai.responseLength` | Brief | How long AI answers are: Brief (a few sentences), Short, Normal or Detailed. Also the **Length** slider in the answer panel |
 | `codestudy.ai.provider` | Claude Code | Which AI runs the AI commands: **Claude Code** or **LM Studio** (a local model). The menus follow it: with Claude Code they say "Review with Claude", "Explain with Claude"…; with LM Studio, "Review with AI", "Explain with AI"… |
 | `codestudy.lmStudio.url` | `http://localhost:1234/v1` | LM Studio's server address |
 | `codestudy.lmStudio.model` | *(empty)* | The LM Studio model to use; empty uses the first one loaded |

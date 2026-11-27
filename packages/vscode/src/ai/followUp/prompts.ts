@@ -28,7 +28,8 @@ ${text}
 
 The user asks, in this section: ${q.question}
 
-Answer in the same kind of study as this section: derivations and formulas for Math, a Mermaid diagram for UML,
+Answer in the same kind of study as this section: a conversational reply for Chat, derivations and formulas for
+Math, a Mermaid diagram for UML,
 language-neutral pseudocode for Pseudocode, call sites as \`path:line\` for Where it's used, and so on. Build on what's
 there; don't repeat it. Start with a "### " heading that names what you're answering, and use only "###" or smaller
 headings: your answer goes at the end of this section.`;

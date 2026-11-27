@@ -2,8 +2,11 @@ import MarkdownIt from "markdown-it";
 import markdownItKatex from "@vscode/markdown-it-katex";
 import { toBlocks, type Block } from "./blocks.js";
 
-/** `path/to/file.ts:12` or `file.cpp:12-20` inside inline code becomes a link that opens the file. */
-const CITATION = /^([\w.@\-]+(?:[\\/][\w.@\-]+)*\.\w+):(\d+)(?:-(\d+))?$/;
+/**
+ * `path/to/file.ts:12`, `file.cpp:12-20` or `…/file.inl:47` inside inline code becomes a link that opens the file
+ * (citations.ts finds it when the path isn't from the repository root).
+ */
+const CITATION = /^((?:…\/|\.\.\.\/)?[\w.@\-]+(?:[\\/][\w.@\-]+)*\.\w+):(\d+)(?:-(\d+))?$/;
 
 /**
  * Renders AI answers. html: false, so nothing in an answer can inject markup or scripts into the webview.

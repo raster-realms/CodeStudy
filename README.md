@@ -59,7 +59,8 @@ Right-click in any file, or in a review diff.
 
 - The code being explained is **found and highlighted** for you, using the language's symbols, or matching braces
   where there's no language support (e.g. C++ inside a review diff).
-- **One paragraph first.** Then you choose what to add, each as a button:
+- **A short 💬 Chat answer first**, a section with its own prompt for follow-up questions. Then you choose what to
+  add, each as a button:
 
 | Button                      | Adds                                                                                                             |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -92,6 +93,7 @@ Claude**.
   **⇥ To cursor**, or the step slider. Your real source file shows the **current line** highlighted with an arrow,
   and the **values** each executed line set (`d = 4000`) as faint text after it. The Playground shows what the step
   did, the variables (those that just changed highlighted) and the **call stack**. **■ Stop** clears the editor.
+  If the file was renamed or changed since, stepping happens in a read-only copy of the code as it was explained.
 - **Honest about itself:** it runs a JavaScript copy Claude wrote, shows that copy, links to the original, and lists
   what it simplified. Engine calls it can't copy become inputs with sensible defaults.
 - **Sealed off:** the copy runs in a worker with no access to VS Code, your files or the network, and is stopped if
@@ -125,9 +127,10 @@ Start a study session from your own question: **💬 Ask Claude…** in the righ
 title bar, or the command palette. Type anything about the repository ("How does a saved car get loaded back?").
 Code you have selected goes with the question.
 
-The answer works like any other: a short, direct answer first, then its parts as sections you can fold, each with
-its own prompt for follow-ups. It's saved under 📚 Study sessions. With code selected, the section buttons
-(🧮 Math, 🧪 Examples & Playground, 📈 Plot…) are offered for that code too.
+Every question starts as a **💬 Chat** section: the answer, with its own prompt to carry the conversation on. Then
+expand it with the same buttons as an explanation (📝 Pseudocode, 🧮 Math, 🧪 Examples & Playground, 📈 Plot,
+📍 Where it's used, 🧩 UML), each adding a section of its own. They work on the code you selected, or, with nothing
+selected, on the method or class the answer is about. It's saved under 📚 Study sessions.
 
 ## Code reviews
 
@@ -221,8 +224,9 @@ Every AI answer opens in a panel beside your code:
 - **Rich answers in blocks:** text, math (KaTeX), diagrams (Mermaid) and code. Hover a block for its tools:
   diagrams ⤢ close-up, ⬇ save as SVG, ⧉ copy the source; formulas ⤢ close-up, ⧉ copy LaTeX; code ⧉ copy.
 - **Close-up view:** full screen, zoom with the mouse wheel, drag to pan.
-- **Clickable code references:** `file:line` opens the file at that line.
-- **Length slider:** Brief (a few sentences), Short, Normal or Detailed, for every following answer.
+- **Clickable code references:** `file:line` opens the file at that line, even when the answer gives only the file
+  name or part of the path (if several files match, you pick one).
+- **Length slider:** Brief (a few sentences, the default), Short, Normal or Detailed, for every following answer.
 - **Σ Token usage:** tokens and equivalent API cost for each run and in total.
 - **Export:** save the whole session as **Markdown** (renders on GitHub), a **web page** with the diagrams drawn,
   or **SVG** diagram files.
@@ -269,7 +273,7 @@ Each review keeps its own edit history. No server, no account, no database.
 | Setting                       | What it does                                                              |
 | ----------------------------- | ------------------------------------------------------------------------- |
 | **AI Provider**               | **Claude Code**, or **LM Studio** for a local model. Menu names follow it |
-| **Response Length**           | Brief / Short / Normal / Detailed; also the slider in the answer panel    |
+| **Response Length**           | Brief (default) / Short / Normal / Detailed; also the panel's slider     |
 | **Claude Path / Model**       | where the `claude` program is, and the model for CodeStudy's runs         |
 | **LM Studio URL / Model**     | where LM Studio's server runs, and which loaded model to use              |
 | **Accent Colour**             | the colour of the answer panel, Playground and Plotter                    |

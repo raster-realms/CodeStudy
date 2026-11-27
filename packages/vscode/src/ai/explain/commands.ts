@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { chatSection } from "../chat.js";
 import type { AnswerPanel } from "../panel/answerPanel.js";
 import { runPlayground } from "../playground/commands.js";
 import { runPlot } from "../plot/commands.js";
@@ -26,7 +27,8 @@ export function explainCommands(runner: AiRunner): vscode.Disposable[] {
 async function explainCode(runner: AiRunner, want: Want) {
   const s = await selectCode(want);
   if (!s) return;
-  const first = await runner.run(`Explain: ${codeTitle(s)}`, explainPrompt(s, currentLength()), { kind: "explain", code: s });
+  // The paragraph is the 💬 Chat section: it folds like the others, and its prompt carries the conversation on.
+  const first = await runner.run(`Explain: ${codeTitle(s)}`, explainPrompt(s, currentLength()), { kind: "explain", code: s, present: chatSection });
   if (first?.ok && s.scope !== "line") offerSections(runner, first.panel, s);
 }
 

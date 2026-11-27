@@ -34,7 +34,7 @@ export const LENGTH_SETTING = "codestudy.ai.responseLength";
 /** The answer length chosen in settings or with the answer panel's slider. */
 export function currentLength(): ResponseLength {
   const value = config().get<string>("ai.responseLength");
-  return RESPONSE_LENGTHS.find((l) => l === value) ?? "normal";
+  return RESPONSE_LENGTHS.find((l) => l === value) ?? "brief";
 }
 
 /** The panels' accent colours: a gradient (a → b) for buttons and badges, and a solid one for sliders and charts. */

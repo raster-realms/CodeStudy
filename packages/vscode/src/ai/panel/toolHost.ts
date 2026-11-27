@@ -65,7 +65,7 @@ export class ToolHost implements vscode.Disposable {
     const tool = this.tools[m.index];
     if (!tool) return;
     let stepper = this.steppers.get(m.index);
-    if (!stepper) this.steppers.set(m.index, (stepper = new EditorStepper(this.extensionUri, tool.code.path)));
+    if (!stepper) this.steppers.set(m.index, (stepper = new EditorStepper(this.extensionUri, tool.code)));
     if (m.type === "toolStepOff") {
       if (this.stepping === m.index) this.stepping = undefined;
       void stepper.clear().then(() => (this.lastStep = undefined));

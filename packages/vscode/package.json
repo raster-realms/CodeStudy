@@ -2,7 +2,7 @@
   "name": "codestudy",
   "displayName": "CodeStudy",
   "description": "Stop vibing. Start understanding. Study and review code in VS Code: AI explanations with math and diagrams, debugger-style playgrounds you step through, and live plots.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "raster-realms",
   "license": "MIT",
   "icon": "media/logo.png",
@@ -966,12 +966,12 @@
               "Detailed"
             ],
             "enumDescriptions": [
-              "A few sentences: only what is essential.",
+              "The default. A few sentences: only what is essential.",
               "About half a screen, mostly short bullets.",
-              "The default.",
+              "A full answer: a few paragraphs.",
               "Thorough: edge cases, assumptions and reasoning."
             ],
-            "default": "normal",
+            "default": "brief",
             "order": 1,
             "markdownDescription": "How long AI answers are: explanations, sections, reviews and questions. Also set with the **Length** slider in the answer panel."
           }
