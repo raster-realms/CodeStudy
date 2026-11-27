@@ -9,6 +9,12 @@
 Review commits and branches. Explain any method with math, pseudocode and UML. Step through worked examples like a debugger. Plot what the code does
 </p>
 
+<p align="center">
+<a href="https://marketplace.visualstudio.com/items?itemName=raster-realms.codestudy"><img src="https://img.shields.io/visual-studio-marketplace/v/raster-realms.codestudy?label=VS%20Code%20Marketplace&color=7c3aed" alt="VS Code Marketplace version"></a>
+<a href="https://github.com/raster-realms/CodeStudy/releases/latest"><img src="https://img.shields.io/github/v/release/raster-realms/CodeStudy?label=Download&color=db2777" alt="Latest release"></a>
+<a href="https://github.com/raster-realms/CodeStudy/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT License"></a>
+</p>
+
 While the world races toward more vibe coding and hands-off automation, CodeStudy takes the other road: it helps
 you grasp the code in front of you and review it the old-school way. Review it, study it in depth, and let AI be
 your assistant again, rather than an autopilot.
@@ -282,22 +288,32 @@ Each review keeps its own edit history. No server, no account, no database.
 
 ## Requirements and install
 
-- VS Code 1.95 or newer, and `git`
+**Install from the Visual Studio Marketplace:** in VS Code, open the Extensions view (Ctrl+Shift+X), search for
+**CodeStudy**, and click **Install**. Or open its
+[Marketplace page](https://marketplace.visualstudio.com/items?itemName=raster-realms.codestudy).
+
+Each version is also on the [Releases](https://github.com/raster-realms/CodeStudy/releases) page, with its notes and the `codestudy.vsix` file to
+download (see *Other ways to install* below).
+
+Then open a project in VS Code and click the CodeStudy icon in the activity bar. CodeStudy works in projects that
+are git repositories (it keeps reviews in git, and reads blame and history from it).
+
+- VS Code 1.95 or newer
 - For the AI features, either:
   - [Claude Code](https://docs.anthropic.com/en/docs/claude-code), installed and signed in (`claude`, then `/login`), or
   - [LM Studio](https://lmstudio.ai) with its server started and a model loaded (ideally one that supports tool use)
 
-**Install the ready-made extension:** download `codestudy.vsix` from the latest
-[release](https://github.com/raster-realms/CodeStudy/releases/latest), then in VS Code open the Extensions view, click **⋯** at the top, and choose
-**Install from VSIX…**. Or from a terminal:
+<details>
+<summary><b>Other ways to install</b></summary>
+
+**From a release file:** download `codestudy.vsix` from the latest [release](https://github.com/raster-realms/CodeStudy/releases/latest), then in the
+Extensions view click **⋯** at the top and choose **Install from VSIX…**, or run:
 
 ```bash
 code --install-extension codestudy.vsix
 ```
 
-Open a git repository in VS Code and click the CodeStudy icon in the activity bar.
-
-**Or build it yourself:**
+**From source:** clone this repository, then:
 
 ```bash
 npm install
@@ -305,6 +321,8 @@ npm run build
 npm run package -w codestudy
 code --install-extension packages/vscode/codestudy.vsix
 ```
+
+</details>
 
 **More:** the [user guide](https://github.com/raster-realms/CodeStudy/blob/main/docs/user-guide.md) covers every command, setting and troubleshooting step; the
 [architecture notes](https://github.com/raster-realms/CodeStudy/blob/main/docs/architecture.md) are for contributors.

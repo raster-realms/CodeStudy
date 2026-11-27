@@ -19,6 +19,7 @@ const absolute = (target, image) => {
 
 const page = main
   .replace(/(<img[^>]*\bsrc=")([^"]+)(")/g, (_, a, src, b) => a + absolute(src, true) + b)
+  .replace(/(<a[^>]*\bhref=")([^"]+)(")/g, (_, a, href, b) => a + absolute(href, false) + b)
   .replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (_, bang, text, target) => `${bang}[${text}](${absolute(target, bang === "!")})`);
 
 writeFileSync(
