@@ -18,6 +18,8 @@ export class LmStudioProvider implements AiProvider {
   readonly id = "lmStudio";
   readonly label = "LM Studio";
   readonly shortName = "AI";
+  /** Every run starts afresh: the notebook's earlier cells go into the prompt as a summary instead. */
+  readonly continues = false;
   readonly pathSetting = "codestudy.lmStudio.url";
 
   constructor(private readonly opts: { url: string; model?: string }) {}

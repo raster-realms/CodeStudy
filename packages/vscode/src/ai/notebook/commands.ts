@@ -5,7 +5,7 @@ import { runPlot } from "../plot/commands.js";
 import type { AiRunner } from "../runner.js";
 import { currentLength } from "../settings.js";
 import { focusCode, parseFocus } from "./focus.js";
-import { cellPrompt } from "./prompts.js";
+import { cellPrompt, followUpPrompt } from "./prompts.js";
 
 /** A new notebook: what it's about, and its first cell. */
 export interface NewNotebook {
@@ -54,15 +54,12 @@ export async function runCell(runner: AiRunner, panel: AnswerPanel, req: RunRequ
     await (req.type === "playground" ? runPlayground : runPlot)(runner, panel.code, panel, req);
     return;
   }
-  const prompt = cellPrompt({
-    type: req.type,
-    question: req.question,
-    pinned: panel.code,
-    reviewId: panel.reviewId,
-    history: panel.history(),
-    length: currentLength(),
-  });
-  const res = await runner.run(req.question, prompt, { panel, cellType: req.type, question: req.question, structured: true });
+  const length = currentLength();
+  // Continuing the notebook's conversation: just the question and this cell type's needs. Starting one (a reopened
+  // notebook, or a provider that doesn't continue): everything, with the earlier cells summarised.
+  const followUp = followUpPrompt({ type: req.type, question: req.question, length, pinned: panel.code, knowsFormat: panel.conversationKnowsFormat });
+  const fresh = cellPrompt({ type: req.type, question: req.question, pinned: panel.code, reviewId: panel.reviewId, history: panel.history(), length });
+  const res = await runner.run(req.question, followUp, { panel, freshPrompt: fresh, cellType: req.type, question: req.question, structured: true });
   if (res) await pinFocus(runner, panel, res.reply?.focus);
 }
 

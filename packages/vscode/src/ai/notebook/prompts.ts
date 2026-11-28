@@ -100,6 +100,35 @@ ${FORMAT}
 ${r.pinned ? "" : `\n${FOCUS}\n`}`;
 }
 
+export interface FollowUpRequest {
+  type: string;
+  question: string;
+  length: ResponseLength;
+  /** The code the notebook is about, if any (one line: the conversation already has it). */
+  pinned?: CodeSelection;
+  /** The conversation has had the JSON format already; otherwise it's spelled out. */
+  knowsFormat: boolean;
+}
+
+/**
+ * The prompt for a cell that continues the notebook's conversation: the AI remembers the earlier questions and its
+ * answers, so this is the question, word for word and first, then what this cell type should answer with.
+ */
+export function followUpPrompt(r: FollowUpRequest): string {
+  const t = cellType(r.type);
+  const about = r.pinned ? `\n(Still about \`${r.pinned.path}:${r.pinned.startLine}-${r.pinned.endLine}\`${r.pinned.name ? `, \`${r.pinned.name}\`` : ""}.)` : "";
+  const format = r.knowsFormat ? `Reply in the same JSON format as before, with fresh "proposals".` : FORMAT;
+  return `Next cell of the notebook: ${t.label}.
+The user asks: ${r.question}${about}
+
+${GUIDE[t.id] ?? GUIDE.chat}
+
+${LIMITS[r.length]}
+
+${format}
+${r.pinned ? "" : `\n${FOCUS}\n`}`;
+}
+
 /** Proposals before any answer: a few generic ones per type, so the input box is never empty. */
 export function defaultProposals(hasCode: boolean): Record<string, string[]> {
   const it = hasCode ? "this code" : "the code I'm looking at";

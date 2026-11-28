@@ -103,8 +103,9 @@ answer, then the next question below it.
   Math, "Who calls binarySearch?" for Where used). Click one to run it; Alt+click to edit it first.
 - **Claude can ask back.** When your question is ambiguous, the answer is a question with reply buttons; click one
   to answer.
-- **Each cell builds on the ones before it,** so "and why two?" works. You only wait for, and spend tokens on, what
-  you ask for.
+- **One conversation per notebook:** Claude remembers your earlier questions and its own answers, so "and why two?"
+  works. Each follow-up sends your question word for word, plus a short note on the kind of answer you picked.
+- **See what was sent:** every cell has a folded **Sent to Claude** with exactly what went to Claude.
 - **Fold or delete** any cell from its top-right corner.
 
 ## 🧪 Examples & Playground

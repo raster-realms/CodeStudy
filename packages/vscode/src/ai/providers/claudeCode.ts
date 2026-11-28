@@ -19,6 +19,7 @@ export class ClaudeCodeProvider implements AiProvider {
   readonly label = "Claude Code";
   readonly shortName = "Claude";
   readonly pathSetting = "codestudy.claudePath";
+  readonly continues = true;
 
   constructor(private readonly opts: { exe: string; model?: string }) {}
 
@@ -42,13 +43,19 @@ export class ClaudeCodeProvider implements AiProvider {
       "-p",
       "--output-format", "stream-json",
       "--verbose",
-      "--no-session-persistence",
       "--strict-mcp-config",
       "--mcp-config", mcpConfig,
       "--append-system-prompt-file", systemFile,
       "--tools", BUILT_IN.join(","),
       "--allowedTools", ALLOWED.join(","),
       "--disallowedTools", DISALLOWED.join(","),
+      // A notebook is one Claude Code conversation: the first cell starts it, the next ones resume it. Runs outside
+      // a notebook leave nothing behind.
+      ...(req.conversation
+        ? req.conversation.resume
+          ? ["--resume", req.conversation.id]
+          : ["--session-id", req.conversation.id]
+        : ["--no-session-persistence"]),
       ...(model ? ["--model", model] : []),
     ];
 

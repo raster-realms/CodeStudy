@@ -38,6 +38,8 @@ export interface Cell {
   status: CellStatus;
   output: TypedBlock[];
   usage?: AiUsage;
+  /** What was sent to the AI for this cell, and whether it continued the notebook's conversation. */
+  sent?: { prompt: string; continued: boolean };
 }
 
 /** What a saved session keeps of a notebook (session metadata). */

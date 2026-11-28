@@ -32,6 +32,13 @@
 .cell-tools button:disabled { opacity: 0.35; cursor: default; }
 .cell.folded .cell-out { display: none; }
 .cell.folded .cell-tools [data-act="fold"] { transform: rotate(-90deg); }
+.cell-sent { margin: 8px 0 2px; font-size: 0.85em; color: var(--vscode-descriptionForeground); }
+.cell-sent[hidden] { display: none; }
+.cell-sent summary { cursor: pointer; user-select: none; }
+.cell-sent pre {
+  max-height: 320px; overflow: auto; white-space: pre-wrap; margin: 6px 0 0; padding: 8px 10px; border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background); font-family: var(--vscode-editor-font-family); font-size: 0.95em;
+}
 .cell-steps { margin: 4px 0; padding-left: 20px; color: var(--vscode-descriptionForeground); font-family: var(--vscode-editor-font-family); font-size: 0.9em; }
 .cell-steps:empty { display: none; }
 .cell.running .cell-blocks:empty::before { content: "Working on it…"; color: var(--vscode-descriptionForeground); }

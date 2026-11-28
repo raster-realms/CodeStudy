@@ -40,6 +40,11 @@ export interface AiRunRequest {
   mcpScript: string;
   onEvent: (e: AiEvent) => void;
   signal: AbortSignal;
+  /**
+   * The notebook's conversation, for providers that keep one (`continues`): start it under `id`, or resume it, so
+   * the AI remembers the notebook's earlier questions and its own answers.
+   */
+  conversation?: { id: string; resume: boolean };
 }
 
 /**
@@ -55,6 +60,8 @@ export interface AiProvider {
   readonly shortName: string;
   /** The setting to open when the tool can't be found, e.g. "codestudy.claudePath". */
   readonly pathSetting: string;
+  /** Whether a run can continue an earlier one's conversation (AiRunRequest.conversation). */
+  readonly continues: boolean;
   run(req: AiRunRequest): Promise<{ exitCode: number | null; stderr: string }>;
   /** Markdown shown when the tool isn't installed or can't be started. */
   notFoundHelp(): string;

@@ -459,7 +459,13 @@ of cells: **In [n]** a question and its type, **Out [n]** the answer.
 - **Proposals:** under the types are questions worth asking next, for the picked type. Every answer refreshes them.
   Click one to run it, or Alt+click to put it in the box to edit first.
 - **Enter** runs the question; **Shift+Enter** starts a new line. One cell runs at a time.
-- Each cell is told what the cells before it asked and answered, so follow-ups like "and why two?" work.
+- **A notebook is one conversation with Claude.** The first cell starts it; every next cell continues it, so Claude
+  remembers your earlier questions and its own answers ("and why two?" works). A follow-up sends your question word
+  for word, first, then a short note on the kind of answer the cell type wants. A reopened notebook starts a new
+  conversation, told what the earlier cells asked and answered. (These conversations appear in Claude Code's own
+  history, e.g. `claude --resume`.) With LM Studio, every cell gets that summary instead.
+- **Sent to Claude** (folded, under each answer): exactly what CodeStudy sent for that cell, and whether it continued
+  the conversation. Open it when an answer misses your point, to see if the question got lost on the way.
 
 **Answers** are made of typed blocks that CodeStudy draws: a one-line answer, points (each with why and a code
 link), steps, formulas with a symbol table, diagrams, code, review findings by severity, tables and folded details.

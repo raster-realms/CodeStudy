@@ -116,7 +116,7 @@ exports.run = async function run() {
   assert.equal(fake.comments[0].status, "suggested");
   assert.equal(fake.severity, "defect");
   const log = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
-  for (const flag of ["-p", "--strict-mcp-config", "--no-session-persistence"]) assert.ok(log.args.includes(flag), flag);
+  for (const flag of ["-p", "--strict-mcp-config", "--session-id"]) assert.ok(log.args.includes(flag), flag); // a review notebook is a conversation too
   assert.equal(log.args[log.args.indexOf("--allowedTools") + 1], "mcp__codestudy__*,Read,Grep,Glob");
   assert.equal(log.args[log.args.indexOf("--tools") + 1], "Read,Grep,Glob", "only the allowed built-in tools are defined");
   assert.match(log.args[log.args.indexOf("--disallowedTools") + 1], /Bash/);
@@ -144,12 +144,22 @@ exports.run = async function run() {
   assert.match(explainLog.prompt, /return 2;/);
   assert.match(explainLog.prompt, /at most 3 items in any list/, "brief by default");
   assert.match(explainLog.prompt, /Length: brief\./, "the brief length rule by default");
+  // The notebook is one Claude Code conversation: the first cell starts it under a new id.
+  const conversation = explainLog.args[explainLog.args.indexOf("--session-id") + 1];
+  assert.match(conversation ?? "", /^[0-9a-f-]{36}$/, "the first cell starts a conversation");
+  assert.ok(!explainLog.args.includes("--no-session-persistence"), "kept, so the next cells can continue it");
+  assert.deepEqual(answer.cells[0].sent, { prompt: explainLog.prompt, continued: false }, "the cell shows what was sent");
   console.log("ok - Explain opens a notebook with a typed Chat cell");
 
   // 7b. More cells of other types: Math gives formula blocks, Diagram a drawn Mermaid diagram. Each cell gets the
   //     notebook so far as context. Usage is counted per cell.
   await vscode.commands.executeCommand("codestudy._cellRun", "math", "How is speed doubled?");
-  assert.match(lastLog().prompt, /This cell is: Math\.[\s\S]*Earlier cells[\s\S]*In \[1\] Chat: What does this code do\?/);
+  // The next cell continues the same conversation, so Claude remembers it: the question comes first, word for word,
+  // and nothing is summarised or sent again.
+  const mathLog = lastLog();
+  assert.equal(mathLog.args[mathLog.args.indexOf("--resume") + 1], conversation, "the Math cell continues the conversation");
+  assert.match(mathLog.prompt, /^Next cell of the notebook: Math\.\nThe user asks: How is speed doubled\?\n\(Still about `car\.ts:1-3`/);
+  assert.doesNotMatch(mathLog.prompt, /Earlier cells|return 2;|"blocks": \[ \.\.\. \]/, "no summary, no code, no format again");
   await vscode.commands.executeCommand("codestudy._cellRun", "uml", "Which classes are involved?");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.deepEqual(answer.cells.map((c) => c.type), ["chat", "math", "uml"]);
@@ -176,7 +186,16 @@ exports.run = async function run() {
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.deepEqual(answer.cells.at(-1).blocks, ["text"]);
   await vscode.commands.executeCommand("codestudy._cellDelete", 4);
-  console.log("ok - Pseudocode and Where used cells, cells deleted, prose kept");
+  // A conversation Claude Code no longer has: the cell starts a new one, with the full prompt and the cells so far.
+  await vscode.commands.executeCommand("codestudy._cellRun", "chat", "Did we lose the thread?");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  const retried = lastLog();
+  assert.equal(answer.cells.at(-1).status, "done", "the lost conversation isn't shown as an error");
+  assert.ok(retried.args.includes("--session-id") && !retried.args.includes("--resume"), "a new conversation");
+  assert.match(retried.prompt, /This cell is: Chat\.[\s\S]*Earlier cells[\s\S]*In \[1\] Chat/, "with the full prompt");
+  assert.equal(answer.cells.at(-1).sent.continued, false);
+  await vscode.commands.executeCommand("codestudy._cellDelete", answer.cells.length);
+  console.log("ok - Pseudocode and Where used cells, cells deleted, prose kept, a lost conversation restarted");
 
   // 7a. Export the notebook: Markdown keeps sources, HTML and SVG carry the drawn diagram.
   await waitFor(async () => (await vscode.commands.executeCommand("codestudy._lastAnswer")).diagrams === 0, "the deleted diagram to be gone");

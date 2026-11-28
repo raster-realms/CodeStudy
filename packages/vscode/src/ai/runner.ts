@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import * as vscode from "vscode";
 import { getRepo, requireRepo } from "../repo.js";
 import { lengthRule } from "./length.js";
@@ -30,6 +31,11 @@ export interface RunOptions {
   code?: CodeSelection;
   /** The review a new notebook is about, so its saved session shows inside that review. */
   reviewId?: string;
+  /**
+   * The prompt to send when this run starts a conversation rather than continuing the notebook's (`prompt` is then
+   * the follow-up). Without it, `prompt` is sent either way.
+   */
+  freshPrompt?: string;
 }
 
 export interface RunResult {
@@ -115,6 +121,8 @@ export class AiRunner {
     let text = "";
     let reply: Reply | undefined;
     let done: Promise<void> = Promise.resolve();
+    /** The conversation to continue was gone: the run is retried as a new one, so this error isn't shown. */
+    let lostConversation = false;
 
     const onEvent = (e: AiEvent) => {
       if (e.kind === "init" && !e.toolsConnected) panel.cellStep(cell.id, `⚠ CodeStudy tools did not start (${e.toolsStatus})`);
@@ -124,6 +132,10 @@ export class AiRunner {
         if (opts.changesReviews && /add_comment|set_review_summary/.test(e.name)) this.onReviewsChanged();
       }
       if (e.kind === "result") {
+        if (!e.ok && LOST.test(e.text) && panel.conversation) {
+          lostConversation = true;
+          return;
+        }
         gotResult = true;
         if (e.notSignedIn) {
           fail(provider.notSignedInHelp());
@@ -141,6 +153,7 @@ export class AiRunner {
         }
         if (opts.structured) {
           reply = parseReply(text);
+          if (!reply.fallback) panel.conversationKnowsFormat = true;
           const parsed = reply;
           done = resolveRefs(parsed.blocks, (p) => resolvePath(repo.root, p)).then((blocks) => {
             panel.setCellOutput(cell.id, blocks);
@@ -154,15 +167,27 @@ export class AiRunner {
     };
 
     const rule = lengthRule(currentLength());
+    const withRule = (p: string) => (rule ? `${p}\n\n${rule}` : p);
     try {
-      const { exitCode, stderr } = await provider.run({
-        cwd: repo.root,
-        prompt: rule ? `${prompt}\n\n${rule}` : prompt,
-        systemPrompt: SYSTEM_PROMPT,
-        mcpScript: this.mcpScript,
-        signal: abort.signal,
-        onEvent,
-      });
+      // The notebook is one conversation where the provider keeps one. If it's gone (Claude Code cleaned it up),
+      // start a new one with the full prompt.
+      const attempt = async (continuing: boolean) => {
+        const conversation = provider.continues ? { id: continuing ? panel.conversation! : randomUUID(), resume: continuing } : undefined;
+        const sent = withRule(continuing ? prompt : (opts.freshPrompt ?? prompt));
+        panel.setCellSent(cell.id, { prompt: sent, continued: continuing });
+        lostConversation = false;
+        const r = await provider.run({ cwd: repo.root, prompt: sent, systemPrompt: SYSTEM_PROMPT, mcpScript: this.mcpScript, signal: abort.signal, onEvent, conversation });
+        if (conversation && gotResult && !lostConversation) panel.conversation = conversation.id;
+        return r;
+      };
+      const continuing = provider.continues && !!panel.conversation;
+      let { exitCode, stderr } = await attempt(continuing);
+      if (continuing && (lostConversation || (!gotResult && LOST.test(stderr)))) {
+        panel.conversation = undefined;
+        panel.conversationKnowsFormat = false;
+        gotResult = false;
+        ({ exitCode, stderr } = await attempt(false));
+      }
       if (abort.signal.aborted) {
         fail("*Stopped.*", "stopped");
         panel.setStatus("stopped", "Stopped");
@@ -188,6 +213,9 @@ export class AiRunner {
     return { panel, cellId: cell.id, ok: finished, text, reply };
   }
 }
+
+/** Claude Code's answer when the conversation to resume doesn't exist any more. */
+const LOST = /no conversation found|session .*not found/i;
 
 /** Not awaited: the command finishes now, and the buttons still work whenever they're clicked. */
 function offerSettings(provider: AiProvider) {

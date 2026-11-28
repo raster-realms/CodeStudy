@@ -170,7 +170,8 @@ function newCell(/** @type {string} */ id) {
     <button type="button" data-act="delete" title="Delete this cell">✕</button>
   </span>
 </div>
-<div class="cell-out"><span class="cell-on"></span><ol class="cell-steps"></ol><div class="cell-blocks"></div></div>`;
+<div class="cell-out"><span class="cell-on"></span><ol class="cell-steps"></ol><div class="cell-blocks"></div>
+<details class="cell-sent" hidden><summary></summary><pre></pre></details></div>`;
   cell.querySelector(".cell-tools")?.addEventListener("click", (e) => {
     const act = /** @type {HTMLElement} */ (e.target).closest("button")?.dataset.act;
     if (act) cellAction(cell, act);
@@ -200,6 +201,14 @@ function fillCell(/** @type {HTMLElement} */ cell, /** @type {any} */ c) {
   });
   q(".cell-steps").replaceChildren(...(c.status === "running" ? c.steps : []).map((/** @type {string} */ s) => el("li", { textContent: s })));
   drawBlocks(q(".cell-blocks"), c.blocks);
+  // Exactly what went to the AI, so a distorted question shows.
+  const sent = q(".cell-sent");
+  sent.hidden = !c.sent;
+  if (c.sent) {
+    const who = /claude/i.test(c.ai ?? "") ? "Claude" : "the AI";
+    q(".cell-sent summary").textContent = `Sent to ${who}${c.sent.continued ? " · continuing the conversation" : " · new conversation"}`;
+    if (q(".cell-sent pre").textContent !== c.sent.prompt) q(".cell-sent pre").textContent = c.sent.prompt;
+  }
 }
 
 /** Draws a cell's blocks through the block registry, keeping the element of every block whose key is unchanged. */
@@ -224,7 +233,7 @@ function sameChildren(/** @type {HTMLElement} */ parent, /** @type {HTMLElement[
  */
 function collectForExport() {
   const cells = /** @type {HTMLElement} */ ($("cells").cloneNode(true));
-  cells.querySelectorAll(".block-tools, .block-lang, .cell-tools, .cell-steps, button.reply").forEach((e) => e.remove());
+  cells.querySelectorAll(".block-tools, .block-lang, .cell-tools, .cell-steps, .cell-sent, button.reply").forEach((e) => e.remove());
   cells.querySelectorAll(".folded").forEach((e) => e.classList.remove("folded"));
   cells.querySelectorAll("details").forEach((d) => d.setAttribute("open", ""));
   // Live tools become their written summary; a Plotter keeps its chart as drawn, as an image (a copy's canvas is blank).

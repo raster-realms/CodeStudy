@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blockMarkdown, parseReply, type TypedBlock } from "../src/ai/notebook/blocks.js";
 import { fromLegacy, history, newCell, notebookMarkdown, type Cell } from "../src/ai/notebook/cells.js";
-import { cellPrompt, defaultProposals } from "../src/ai/notebook/prompts.js";
+import { cellPrompt, defaultProposals, followUpPrompt } from "../src/ai/notebook/prompts.js";
 import { resolveRefs } from "../src/ai/notebook/refs.js";
 import { chip, renderCell } from "../src/ai/notebook/render.js";
 
@@ -134,6 +134,15 @@ describe("a cell's prompt", () => {
     const p = cellPrompt({ type: "chat", question: "What changed?", reviewId: "cr-1", length: "normal" });
     expect(p).toContain("CodeStudy review cr-1");
     expect(p).toContain('"focus": the one function');
+  });
+
+  it("continuing the conversation: the question first and word for word, the format only if it's new", () => {
+    const p = followUpPrompt({ type: "math", question: "and why two?", length: "brief", pinned: code, knowsFormat: true });
+    expect(p.startsWith("Next cell of the notebook: Math.\nThe user asks: and why two?\n(Still about `racing/drift.h:87-120`, `arcadeDrift`.)")).toBe(true);
+    expect(p).toContain('one "formula" block per formula');
+    expect(p).toContain("Reply in the same JSON format as before");
+    expect(p).not.toContain("void arcadeDrift"); // the code isn't sent again
+    expect(followUpPrompt({ type: "chat", question: "q", length: "brief", knowsFormat: false })).toContain('"blocks": [ ... ]');
   });
 
   it("has proposals before any answer", () => {

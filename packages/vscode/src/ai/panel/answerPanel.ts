@@ -90,6 +90,13 @@ export class AnswerPanel {
 
   /** The AI that wrote the answers, e.g. "Claude Code" (shown in exports). */
   aiName = "AI";
+  /**
+   * The AI conversation this notebook continues (AiRunRequest.conversation), once a run started one. Not saved: a
+   * reopened notebook starts a new conversation, with the earlier cells summarised.
+   */
+  conversation: string | undefined;
+  /** The conversation has seen the cells' JSON format, so follow-ups needn't spell it out. */
+  conversationKnowsFormat = false;
 
   /** This panel's saved study session (sessions/): its id, what made it, and the code it's about. */
   readonly sessionId: string;
@@ -155,6 +162,13 @@ export class AnswerPanel {
     if (cell) cell.usage = usage;
     const n = this.cells.findIndex((c) => c.id === id) + 1;
     this.usage.push({ title: `In [${n}] ${cell ? cellType(cell.type).label : ""}: ${cell?.question.slice(0, 50) ?? ""}`, usage });
+    this.schedule();
+  }
+
+  /** What was sent to the AI for a cell (shown folded under it as "Sent to Claude"). */
+  setCellSent(id: string, sent: { prompt: string; continued: boolean }) {
+    const cell = this.cell(id);
+    if (cell) cell.sent = sent;
     this.schedule();
   }
 
@@ -253,6 +267,7 @@ export class AnswerPanel {
       blocks: c.output.map((b) => b.type),
       output: c.output,
       steps: this.steps.get(c.id) ?? [],
+      sent: c.sent,
     }));
     return {
       status: this.status,
@@ -413,7 +428,7 @@ export class AnswerPanel {
       pinned: code ? { name: code.name ?? code.path.split("/").pop(), ref: `${code.path}:${code.startLine}-${code.endLine}`, open: `${code.path}:${code.startLine}` } : undefined,
       cells: this.cells.map((c, i) => {
         const t = cellType(c.type);
-        return { id: c.id, n: i + 1, type: c.type, label: t.label, icon: t.icon, question: c.question, status: c.status, steps: this.steps.get(c.id) ?? [], blocks: this.blocksOf(c) };
+        return { id: c.id, n: i + 1, type: c.type, label: t.label, icon: t.icon, question: c.question, status: c.status, steps: this.steps.get(c.id) ?? [], blocks: this.blocksOf(c), sent: c.sent, ai: this.aiName };
       }),
       types: CELL_TYPES.filter((t) => t.pick),
       proposals: { ...defaultProposals(!!code), ...this.proposals },

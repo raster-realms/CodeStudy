@@ -30,8 +30,15 @@ async function main() {
   const review = /Review CodeStudy review (cr-[0-9a-f]+)/.exec(prompt);
   const oneFile = /Review one file of CodeStudy review (cr-[0-9a-f]+): `([^`]+)`/.exec(prompt);
   // A notebook cell (src/ai/notebook/prompts.ts): answered in the JSON format, by cell type.
-  const cell = /This is one cell of a CodeStudy notebook[\s\S]*?This cell is: ([^.]+)\./.exec(prompt);
+  // A first cell ("This is one cell…") or one that continues the notebook's conversation ("Next cell of the notebook").
+  const cell = /(?:This is one cell of a CodeStudy notebook[\s\S]*?This cell is|Next cell of the notebook): ([^.]+)\./.exec(prompt);
   const cellQuestion = /The user asks: (.*)/.exec(prompt)?.[1] ?? "";
+  // Resuming a conversation Claude Code no longer has: its error, so the extension starts a new one.
+  if (args.includes("--resume") && /lose the thread/.test(cellQuestion)) {
+    await client.close();
+    emit({ type: "result", subtype: "error", is_error: true, result: `No conversation found with session ID: ${args[args.indexOf("--resume") + 1]}` });
+    return;
+  }
   if (cell && /prose please/.test(cellQuestion)) {
     result = "Just prose, not the JSON asked for.";
   } else if (cell) {

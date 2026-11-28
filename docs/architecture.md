@@ -348,7 +348,7 @@ The Claude Code provider (`ai/providers/claudeCode.ts`) runs the user's Claude C
 ```
 claude -p
   --output-format stream-json --verbose
-  --no-session-persistence
+  --session-id <new uuid> | --resume <uuid> | --no-session-persistence
   --strict-mcp-config --mcp-config <tmp>/mcp.json
   --append-system-prompt-file <tmp>/system.md
   --tools "Read,Grep,Glob"
@@ -365,7 +365,16 @@ ones can't be used.
 - `mcp.json` declares one server, `codestudy`, started as VS Code's own runtime (`process.execPath`) with
   `ELECTRON_RUN_AS_NODE=1` running the bundled `dist/mcp.mjs --repo <root>`. Users don't need Node installed.
 - `--strict-mcp-config` means the user's other MCP servers aren't loaded into these runs.
-- `--no-session-persistence` keeps these runs out of the user's Claude Code history.
+- **One conversation per notebook.** `AiRunRequest.conversation` starts a Claude Code session under a new id
+  (`--session-id`) or continues the panel's (`--resume`); `AnswerPanel.conversation` holds the id in memory only, so a
+  reopened notebook starts afresh. A cell that continues sends `followUpPrompt` (the question first, the cell type's
+  guide, the length; the JSON format only until the conversation has had one structured reply), and `freshPrompt`
+  (the full `cellPrompt` with the earlier cells summarised) when it starts one. If Claude Code answers "No
+  conversation found", the runner retries once as a new conversation with the full prompt. Providers that don't
+  continue (`continues: false`, LM Studio) always get the full prompt. Each cell keeps what was sent (`Cell.sent`),
+  shown folded under it as "Sent to Claude" and left out of exports. A run with no conversation uses
+  `--no-session-persistence`. Measured: a Math follow-up sends 751 characters instead of 3,395; the request's
+  context is about the same size (~10k tokens: the conversation so far, mostly read from the prompt cache).
 - On Windows, an `npm`-installed `claude` is a `.cmd` shim, which needs `shell: true` and quoted arguments; a real
   `.exe` is spawned directly.
 - `ENOENT`, or a shell's "is not recognized" message, becomes `ClaudeNotFoundError`, which the panel turns into
