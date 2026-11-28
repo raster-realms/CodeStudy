@@ -19,16 +19,16 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
 </div>
 <div class="stepbox">
   <h4>Step through, in your editor</h4>
-  <p class="step-hint">Press ↓ Into (or →): the current line and its values show in your source file, like a debugger.</p>
-  <div class="stepbar">
-    <button data-go="first" title="Back to the first step">⏮</button>
-    <button data-go="back" title="One step back (←)">◀ Back</button>
-    <button data-go="into" title="Next step, into calls (F11 or →)">↓ Into</button>
-    <button data-go="over" title="Next step in this function, over calls (F10)">→ Over</button>
-    <button data-go="out" title="Run to the end of this function, back to its caller (Shift+F11)">↑ Out</button>
-    <button data-go="cursor" title="Run to the line your cursor is on in the editor">⇥ To cursor</button>
-    <button data-go="last" title="Last step">⏭</button>
-    <button data-go="stop" class="stop" title="Stop stepping and clear the editor (Esc)">■ Stop</button>
+  <p class="step-hint">Press Step Into (F11 or →): the current line and its values show in your source file, like a debugger.</p>
+  <div class="debugbar" role="toolbar" aria-label="Step through">
+    <button data-go="last" title="Continue to the last step (F5)" aria-label="Continue to the last step (F5)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 3.2 13 8l-6.5 4.8z" fill="currentColor"/></svg></button>
+    <button data-go="cursor" title="Run to Cursor: the line your cursor is on in the editor" aria-label="Run to Cursor: the line your cursor is on in the editor"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.2 9.5 8 3 12.8z" fill="currentColor"/><path d="M12.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button data-go="over" title="Step Over (F10)" aria-label="Step Over (F10)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 9.5A5.5 5.5 0 0 1 13 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 3.9 13.2 7.2 10 6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="12.6" r="1.6" fill="currentColor"/></svg></button>
+    <button data-go="into" title="Step Into (F11 or →)" aria-label="Step Into (F11 or →)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 6.2 8 9.2l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="13.2" r="1.6" fill="currentColor"/></svg></button>
+    <button data-go="out" title="Step Out (Shift+F11)" aria-label="Step Out (Shift+F11)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 9.5V2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 4.8 8 1.8l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="13.2" r="1.6" fill="currentColor"/></svg></button>
+    <button data-go="back" title="Step Back (←)" aria-label="Step Back (←)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 0 3 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.4 3.9 2.8 7.2 6 6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="12.6" r="1.6" fill="currentColor"/></svg></button>
+    <button data-go="first" title="Restart from the first step (Ctrl+Shift+F5)" aria-label="Restart from the first step (Ctrl+Shift+F5)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 8.6A4.8 4.8 0 1 1 11.2 4.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.8 1.4 11.4 4.6 8.3 4.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button data-go="stop" class="stop" title="Stop: clear the editor (Shift+F5 or Esc)" aria-label="Stop: clear the editor (Shift+F5 or Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="currentColor"/></svg></button>
   </div>
   <div class="stepbar"><input class="step-slider" type="range" min="0" step="1"><span class="step-label"></span></div>
   <p class="step-note"></p>
@@ -245,11 +245,14 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
   q(".step-slider").oninput = () => stepTo(Number(q(".step-slider").value));
   // Debugger keys while the pointer or focus is in this Playground (not while typing in one of its fields).
   /** @type {Record<string, string>} */
-  const keys = { ArrowRight: "into", F11: "into", ArrowLeft: "back", F10: "over", "Shift+F11": "out", Escape: "stop" };
+  const keys = {
+    ArrowRight: "into", F11: "into", ArrowLeft: "back", F10: "over", "Shift+F11": "out",
+    F5: "last", "Ctrl+Shift+F5": "first", "Shift+F5": "stop", Escape: "stop",
+  };
   root.tabIndex = -1;
   root.addEventListener("keydown", (e) => {
     if (/** @type {HTMLElement} */ (e.target).closest("input, select")) return;
-    const go = keys[`${e.shiftKey ? "Shift+" : ""}${e.key}`];
+    const go = keys[`${e.ctrlKey ? "Ctrl+" : ""}${e.shiftKey ? "Shift+" : ""}${e.key}`];
     if (go && (go !== "stop" || stepping)) (act(go), e.preventDefault());
   });
 

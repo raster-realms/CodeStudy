@@ -9,8 +9,8 @@ Review commits and branches. Study any method in a notebook of questions: chat, 
 </p>
 
 <p align="center">
-<a href="https://marketplace.visualstudio.com/items?itemName=raster-realms.codestudy"><img src="https://img.shields.io/visual-studio-marketplace/v/raster-realms.codestudy?label=VS%20Code%20Marketplace&color=7c3aed" alt="VS Code Marketplace version"></a>
-<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/raster-realms/CodeStudy?label=Download&color=db2777" alt="Latest release"></a>
+<a href="https://marketplace.visualstudio.com/items?itemName=raster-realms.codestudy"><img src="https://img.shields.io/visual-studio-marketplace/v/raster-realms.codestudy?label=VS%20Code%20Marketplace&color=0d9488" alt="VS Code Marketplace version"></a>
+<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/raster-realms/CodeStudy?label=Download&color=0891b2" alt="Latest release"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT License"></a>
 </p>
 
@@ -116,13 +116,15 @@ Ask a 🧪 **Playground** cell in a notebook, or right-click a method → **Exam
   Click one to load it.
 - **Controls** for the method's inputs (sliders, checkboxes, dropdowns) with realistic ranges from the code. Set
   your own values any time; the outputs update instantly.
-- **Step through it in your editor, like a debugger:** **↓ Into**, **→ Over**, **↑ Out**, **◀ Back**,
-  **⇥ To cursor**, or the step slider. Your real source file shows the **current line** highlighted with an arrow,
+- **Step through it in your editor, like a debugger:** the usual debug toolbar (Continue, Run to Cursor, Step Over,
+  Step Into, Step Out, Step Back, Restart, Stop, with F5, F10, F11 and Shift+F11), or the step slider. Your real source file shows the **current line** highlighted with an arrow,
   and the **values** each executed line set (`d = 4000`) as faint text after it. The Playground shows what the step
-  did, the variables (those that just changed highlighted) and the **call stack**. **■ Stop** clears the editor.
+  did, the variables (those that just changed highlighted) and the **call stack**. **Stop** clears the editor.
   If the file was renamed or changed since, stepping happens in a read-only copy of the code as it was explained.
 - **Honest about itself:** it runs a JavaScript copy Claude wrote, shows that copy, links to the original, and lists
   what it simplified. Engine calls it can't copy become inputs with sensible defaults.
+- **True to your language:** the copy behaves like the original C++, C#, Java, Python, Rust, Go, shader code…, not
+  like JavaScript: integer division, overflow, 32-bit floats, values copied or shared.
 - **Sealed off:** the copy runs in a worker with no access to VS Code, your files or the network, and is stopped if
   a run takes more than a second.
 - **Lives in the notebook:** it's a cell, folds away like the others, and stays live while you ask more questions
@@ -197,7 +199,7 @@ Click the CodeStudy icon in the activity bar. It works like a mailbox: four fold
 ```
 
 - **＋ New Review**, ✨ **Review with Claude** and ⟳ **Refresh** in the title bar.
-- **Colour-coded reviews:** purple ✨ = AI suggestions waiting, yellow = open threads, green = all resolved.
+- **Colour-coded reviews:** teal ✨ = AI suggestions waiting, yellow = open threads, green = all resolved.
 - **✅ Mark files as reviewed:** they move into the review's **✓ Reviewed** folder, so the files still to look at stay
   on top. The review shows your progress ("3/10 reviewed"). Marks are personal: they don't change anyone else's view.
 - **💬 Comment counts** on every file, and how many of its threads are still open.
@@ -250,7 +252,7 @@ games?", "What did commit 3 do?"
 - **Σ Token usage:** tokens and equivalent API cost for each cell and in total.
 - **Export:** save the notebook as **Markdown** (renders on GitHub), a **web page** with the diagrams drawn, or
   **SVG** diagram files.
-- **Your colours:** pick the accent colour (purple, blue, green, orange, pink, teal, or your theme's).
+- **Your colours:** pick the accent colour (teal by default, or blue, green, orange, pink, purple, or your theme's).
 
 ## 📚 Study sessions
 

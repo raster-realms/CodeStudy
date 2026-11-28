@@ -134,9 +134,9 @@ function matchingBrace(doc: vscode.TextDocument, brace: vscode.Position): vscode
 }
 
 const flash = vscode.window.createTextEditorDecorationType({
-  backgroundColor: "rgba(139, 92, 246, 0.16)",
+  backgroundColor: "rgba(20, 184, 166, 0.16)",
   isWholeLine: true,
-  overviewRulerColor: "rgba(219, 39, 119, 0.8)",
+  overviewRulerColor: "rgba(8, 145, 178, 0.8)",
   overviewRulerLane: vscode.OverviewRulerLane.Full,
 });
 

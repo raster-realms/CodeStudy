@@ -56,8 +56,29 @@
 .tool.stepping .step-hint { display: none; }
 .tool .step-note { min-height: 1.5em; margin: 6px 0; font-weight: 600; font-family: var(--vscode-editor-font-family); }
 .tool .stepbox.empty .step-note, .tool .stepbox.empty .vars { opacity: 0.5; }
-.tool .stepbar button.stop { display: none; color: #fff; background: #b91c1c; }
-.tool.stepping .stepbar button.stop { display: inline-block; }
+/* The step buttons: icons only, like VS Code's debug toolbar, in the theme's debug icon colours. */
+.tool .debugbar {
+  display: inline-flex; gap: 2px; padding: 2px; margin: 6px 0; border-radius: 4px;
+  background: var(--vscode-debugToolBar-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-debugToolBar-border, var(--vscode-widget-border, transparent));
+  box-shadow: 0 1px 4px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.25));
+}
+.tool .debugbar button {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0;
+  border: none; border-radius: 3px; background: transparent; cursor: pointer;
+  color: var(--vscode-debugIcon-stepOverForeground, #75beff);
+}
+.tool .debugbar button:hover { background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, 0.31)); }
+.tool .debugbar button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.tool .debugbar svg { width: 16px; height: 16px; }
+.tool .debugbar [data-go="last"] { color: var(--vscode-debugIcon-continueForeground, #75beff); }
+.tool .debugbar [data-go="cursor"] { color: var(--vscode-debugIcon-continueForeground, #75beff); }
+.tool .debugbar [data-go="into"] { color: var(--vscode-debugIcon-stepIntoForeground, #75beff); }
+.tool .debugbar [data-go="out"] { color: var(--vscode-debugIcon-stepOutForeground, #75beff); }
+.tool .debugbar [data-go="back"] { color: var(--vscode-debugIcon-stepBackForeground, #75beff); }
+.tool .debugbar [data-go="first"] { color: var(--vscode-debugIcon-restartForeground, #89d185); }
+.tool .debugbar [data-go="stop"] { color: var(--vscode-debugIcon-stopForeground, #f48771); opacity: 0.4; }
+.tool.stepping .debugbar [data-go="stop"] { opacity: 1; }
 .tool .stepgrid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(140px, 1fr); gap: 16px; }
 .tool .stepgrid h4 { margin-top: 4px; }
 .tool .callstack { margin: 0; padding-left: 20px; font-family: var(--vscode-editor-font-family); font-size: 0.92em; }

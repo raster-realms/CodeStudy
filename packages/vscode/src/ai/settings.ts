@@ -50,7 +50,7 @@ const ACCENTS: Record<string, Accent> = {
   green: { a: "#059669", b: "#84cc16", solid: "#10b981" },
   orange: { a: "#ea580c", b: "#f59e0b", solid: "#f97316" },
   pink: { a: "#db2777", b: "#f43f5e", solid: "#ec4899" },
-  teal: { a: "#0d9488", b: "#0ea5e9", solid: "#14b8a6" },
+  teal: { a: "#0f766e", b: "#0891b2", solid: "#2dd4bf" },
   // Follows the colour theme's own button colour.
   theme: { a: "var(--vscode-button-background)", b: "var(--vscode-button-background)", solid: "var(--vscode-focusBorder)" },
 };
@@ -58,7 +58,7 @@ const ACCENTS: Record<string, Accent> = {
 export const ACCENT_SETTING = "codestudy.ui.accentColor";
 
 export function currentAccent(): Accent {
-  return ACCENTS[config().get<string>("ui.accentColor") ?? ""] ?? ACCENTS.purple;
+  return ACCENTS[config().get<string>("ui.accentColor") ?? ""] ?? ACCENTS.teal;
 }
 
 export function setLength(length: ResponseLength): Thenable<void> {

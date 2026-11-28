@@ -1,4 +1,5 @@
 import { codeBlock, type CodeSelection } from "../explain/prompts.js";
+import { portLanguageRules } from "../port/language.js";
 import { NO_PORT, PORT_FIELDS, PORT_RULES } from "../port/prompts.js";
 
 /** Asks for a Playground spec (see spec.ts): a port that records each step, plus worked examples to step through. */
@@ -20,6 +21,7 @@ ${PORT_FIELDS},
 
 Rules:
 ${PORT_RULES}
+${portLanguageRules(s.path)}
 - trace: run(input) also returns \`trace\`, one entry per executed step, in order:
   {"line": <the line's number in \`${s.path}\`>, "fn": "<the function the line is in>", "depth": <0 for this code,
   1 inside a function it calls, 2 inside one that one calls…>, "note": "what this line does, with the actual values",

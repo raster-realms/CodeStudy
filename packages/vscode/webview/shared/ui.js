@@ -38,7 +38,7 @@ window.CodeStudyUi = (() => {
     round,
 
     /** The value of an accent colour variable (for canvas drawing). */
-    accent: (/** @type {string} */ name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#a855f7",
+    accent: (/** @type {string} */ name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#2dd4bf",
 
     /**
      * Builds a control per input into `container`. `values` holds the current values (defaults filled in);

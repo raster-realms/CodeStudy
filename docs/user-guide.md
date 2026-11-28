@@ -149,7 +149,7 @@ icon tells you where the review stands:
 
 | Icon | Meaning |
 |---|---|
-| purple ✨ | Claude's suggestions are waiting for you to accept or dismiss |
+| teal ✨ | Claude's suggestions are waiting for you to accept or dismiss |
 | yellow 💬 | Open comment threads |
 | green ✔ | All threads resolved, or Claude has written a summary |
 | blue commit / branch / history | Nothing commented yet; the icon shows the review kind |
@@ -255,7 +255,7 @@ and press **Add Comment**. The author is your `git config user.name`.
 
 Replying to a resolved thread reopens it. Dismissing the only comment of a thread hides the whole thread.
 
-Comment avatars show who wrote what: a purple sparkle for Claude, a blue person for humans. Claude's comments are
+Comment avatars show who wrote what: a teal sparkle for Claude, a blue person for humans. Claude's comments are
 labelled **✨ AI suggestion** until you accept them, then **✨ AI**.
 
 Every change is saved to the review in git immediately, and the sidebar counts update.
@@ -281,7 +281,7 @@ writes the review summary.
 
 The notebook shows each step while it works, then the summary as its first cell. Ask about the findings in the cells
 below it; Claude can also ask you back. The comments appear in the review's diffs as
-✨ AI suggestions for you to accept or dismiss; the review row turns purple until you have.
+✨ AI suggestions for you to accept or dismiss; the review row turns teal until you have.
 
 **Big reviews.** If a review changes more than 40 files, CodeStudy asks first:
 - **Review the Most Important Files**: Claude picks the 15 to 25 files where bugs are most likely and says which
@@ -334,26 +334,32 @@ examples. It appears in the notebook as a cell of its own, live:
   highlighted with an arrow in the gutter, and each line that has run shows the values it set (`d = 4000`) faintly
   after it. The file opens beside the answer if it isn't open. If the file was renamed, or its lines changed since
   the Playground was made, stepping opens a read-only copy of the code as it was explained ("… (as explained)"),
-  so the lines still match. The buttons:
+  so the lines still match. The buttons are icons, in the order and colours of VS Code's debug toolbar (hover one for
+  its name):
 
   | Button | Key | What it does |
   |---|---|---|
-  | ↓ **Into** | → or F11 | the next step, going into a function the line calls |
-  | → **Over** | F10 | the next step in this function, running over calls |
-  | ↑ **Out** | Shift+F11 | runs to the end of this function, back to its caller |
-  | ◀ **Back** | ← | one step back |
-  | ⇥ **To cursor** | | runs to the line your cursor is on in the editor |
-  | ⏮ / ⏭ | | first / last step (or drag the step slider) |
-  | ■ **Stop** | Esc | stops stepping and clears the editor |
+  | **Continue** | F5 | runs to the last step |
+  | **Run to Cursor** | | runs to the line your cursor is on in the editor |
+  | **Step Over** | F10 | the next step in this function, running over calls |
+  | **Step Into** | F11 or → | the next step, going into a function the line calls |
+  | **Step Out** | Shift+F11 | runs to the end of this function, back to its caller |
+  | **Step Back** | ← | one step back |
+  | **Restart** | Ctrl+Shift+F5 | back to the first step |
+  | **Stop** | Shift+F5 or Esc | stops stepping and clears the editor |
+
+  Or drag the step slider.
 
   The keys work while the pointer or focus is in the Playground (VS Code may keep F10 and F11 for its own debugger).
   The Playground shows a **note** on what the step did, the **variables** so far (those this step changed
-  highlighted) and the **call stack**, innermost first. Into, Over and Out know about calls only when Claude's copy
+  highlighted) and the **call stack**, innermost first. Step Into, Over and Out know about calls only when Claude's copy
   traces into functions defined in the same file; calls into other files are a single step.
 - **What the port simplifies** and **the port's source**, with a link to the original code, so you can check they
   match.
 
-**It's a simulation.** The panel runs Claude's copy, not your code. Pure, math-like code (physics, interpolation,
+**It's a simulation.** The panel runs Claude's copy, not your code. Claude is told the file's language (from its
+extension) and how the copy must behave to match it: integer division that truncates, ints that wrap, 32-bit floats,
+structs copied by value, Python's floor division, and so on. Pure, math-like code (physics, interpolation,
 scoring, steering) ports well. Where the code depends on things a copy can't have (engine calls, global game state),
 Claude turns them into inputs with sensible defaults and lists them under "What the port simplifies".
 
@@ -577,7 +583,7 @@ Open **Settings** and search for `CodeStudy`.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `codestudy.ui.accentColor` | Purple | The accent colour of the notebook, the Playground and the Plotter: Purple, Blue, Green, Orange, Pink, Teal, or Follow my colour theme. Applies at once |
+| `codestudy.ui.accentColor` | Teal | The accent colour of the notebook, the Playground and the Plotter: Teal, Purple, Blue, Green, Orange, Pink, or Follow my colour theme. Applies at once |
 | `codestudy.ai.responseLength` | Brief | How long AI answers are: Brief (a few sentences), Short, Normal or Detailed. Also the **Length** slider in the notebook |
 | `codestudy.ai.provider` | Claude Code | Which AI runs the AI commands: **Claude Code** or **LM Studio** (a local model). The menus follow it: with Claude Code they say "Review with Claude", "Explain with Claude"…; with LM Studio, "Review with AI", "Explain with AI"… |
 | `codestudy.lmStudio.url` | `http://localhost:1234/v1` | LM Studio's server address |
@@ -652,7 +658,7 @@ always has ✨ Review with Claude, and the editor right-click menu always has th
 steps show the error from Claude Code.
 
 **Claude's comments don't show.** They only appear in a review's diff documents (opened from the sidebar), not in
-your normal files. A review row with a purple ✨ has suggestions waiting. Open one of its files.
+your normal files. A review row with a teal ✨ has suggestions waiting. Open one of its files.
 
 **Explain picked the wrong code.** Select exactly the code you want and use **Explain with Claude**. In languages
 without a language extension, method detection uses braces and can be fooled by unusual formatting or by braces in

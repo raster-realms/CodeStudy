@@ -1,4 +1,5 @@
 import { codeBlock, type CodeSelection } from "../explain/prompts.js";
+import { portLanguageRules } from "../port/language.js";
 import { NO_PORT, PORT_FIELDS, PORT_RULES } from "../port/prompts.js";
 
 /** Asks for a Plotter spec (see spec.ts): a port of the code and suggestions of what's worth plotting. */
@@ -19,6 +20,7 @@ ${PORT_FIELDS},
 
 Rules:
 ${PORT_RULES}
+${portLanguageRules(s.path)}
 - plots: 2 to 5 suggestions, most revealing first. Each puts 1 to 3 number outputs ("ys") against one number input
   ("x") over its range, the others held at their sliders. "compare" (optional) is a boolean or choice input to draw
   one curve per value of. "why" says in one line what the plot reveals (a peak, a threshold, a clamp, a

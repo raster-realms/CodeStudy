@@ -8,7 +8,7 @@ window.CodeStudyTools = window.CodeStudyTools ?? {};
 window.CodeStudyTools.plot = (/** @type {HTMLElement} */ root, /** @type {any} */ tool, /** @type {{post: (m: object) => void}} */ api) => {
   const { el, accent, buildControls, syncControls } = window.CodeStudyUi;
   const POINTS = 120;
-  const PALETTE = ["--cs-solid", "#38bdf8", "#f59e0b", "#22c55e", "#f43f5e", "#a3e635"];
+  const PALETTE = ["--cs-solid", "#f59e0b", "#38bdf8", "#f43f5e", "#a3e635", "#e879f9"];
   const spec = tool.spec;
   root.innerHTML = `
 <p class="warn">A simulation: these curves come from a JavaScript port the AI wrote, not your code. <a href="#" class="cite"></a></p>

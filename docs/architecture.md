@@ -103,7 +103,8 @@ packages/
         ask/             commands.ts      Ask Claude…: a notebook from your own question
         citations.ts     opening `path:line` references (citationPath.ts: cleaning the path up, pure)
         why/             commands.ts · prompts.ts      Why Is This Line Like This?
-        port/            portSpec.ts · prompts.ts · runSpec.ts: what the Playground and the Plotter share
+        port/            portSpec.ts · prompts.ts · runSpec.ts · language.ts (the file's language and how a port
+                         must match it): what the Playground and the Plotter share
         playground/      commands.ts · prompts.ts · spec.ts · editorStepper.ts
         plot/            commands.ts · prompts.ts · spec.ts
     webview/             the notebook's page
@@ -468,7 +469,7 @@ dark or light theme) and the page reports how many are drawn.
      interface|enum|record Name`.
    - The block ends at the matching `}`.
 
-`highlight(editor, range)` selects the range, reveals it, and flashes a whole-line purple decoration for 2.5 s.
+`highlight(editor, range)` selects the range, reveals it, and flashes a whole-line teal decoration for 2.5 s.
 
 Explain's scope rules (`pickTarget()` in `ai/explain/commands.ts`):
 

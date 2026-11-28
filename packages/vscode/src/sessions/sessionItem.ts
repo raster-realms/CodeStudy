@@ -7,9 +7,9 @@ const icon = (name: string, color: string) => new vscode.ThemeIcon(name, new vsc
 /** An icon per kind of answer. */
 const KIND_ICONS: Record<string, vscode.ThemeIcon> = {
   explain: icon("lightbulb", "charts.yellow"),
-  playground: icon("beaker", "charts.purple"),
+  playground: icon("beaker", "terminal.ansiCyan"),
   plot: icon("graph-line", "charts.green"),
-  review: icon("sparkle", "charts.purple"),
+  review: icon("sparkle", "terminal.ansiCyan"),
   why: icon("history", "charts.blue"),
   ask: icon("comment-discussion", "charts.blue"),
 };

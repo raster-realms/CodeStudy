@@ -38,9 +38,9 @@ const FOLDERS: Record<Folder, { label: string; icon: vscode.ThemeIcon; expanded:
   trash: { label: "Trash", icon: TRASH_ICON, expanded: false },
 };
 
-/** Purple sparkle: AI suggestions wait for you. Yellow: open threads. Green: all threads resolved. */
+/** Teal sparkle: AI suggestions wait for you. Yellow: open threads. Green: all threads resolved. */
 function reviewIcon(r: Review, pendingAi: number): vscode.ThemeIcon {
-  if (pendingAi) return icon("sparkle", "charts.purple");
+  if (pendingAi) return icon("sparkle", "terminal.ansiCyan");
   const threads = visibleThreads(r);
   if (threads.some((t) => !t.resolved)) return icon("comment-discussion", "charts.yellow");
   if (threads.length || r.summary) return icon("pass-filled", "charts.green");
@@ -167,7 +167,7 @@ function reviewSessionsItem(review: Review, count: number): vscode.TreeItem {
   const item = new vscode.TreeItem("Questions & AI reviews", vscode.TreeItemCollapsibleState.Collapsed);
   item.id = `answers:${review.id}`;
   item.description = String(count);
-  item.iconPath = icon("comment-discussion", "charts.purple");
+  item.iconPath = icon("comment-discussion", "terminal.ansiCyan");
   item.tooltip = "Review with Claude, Review This File and Ask answers about this review";
   item.contextValue = "reviewSessions";
   return item;

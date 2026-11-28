@@ -1,8 +1,8 @@
 /* The answer panel (src/ai/panel/answerPanel.ts). Colours come from the VS Code theme. */
 
 
-/* Accent colours: set from the CodeStudy › UI › Accent Colour setting (purple until the extension sends one). */
-:root { --cs-a: #7c3aed; --cs-b: #db2777; --cs-solid: #a855f7; }
+/* Accent colours: set from the CodeStudy › UI › Accent Colour setting (teal until the extension sends one). */
+:root { --cs-a: #0f766e; --cs-b: #0891b2; --cs-solid: #2dd4bf; }
 body {
   font-family: var(--vscode-font-family);
   font-size: var(--vscode-font-size);
