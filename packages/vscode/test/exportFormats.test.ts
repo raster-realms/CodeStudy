@@ -37,4 +37,13 @@ describe("export formats", () => {
     expect(html).toMatch(/katex@[\d.]+\/dist\/katex\.min\.css/);
     expect(html).toContain("background: #1e1e1e"); // dark theme follows the panel
   });
+
+  it("carries the notebook's look into the web page, without letting CSS close its <style>", () => {
+    const look = { theme: "--vscode-editor-background: #111;", bodyClass: "vscode-dark", css: ".cell { color: red; } /* </style><script> */" };
+    const html = toHtml(session, "<section class=\"cell\"></section>", true, look);
+    expect(html).toContain(":root { --vscode-editor-background: #111; }");
+    expect(html).toContain('<body class="vscode-dark">');
+    expect(html).toContain('<main id="cells">');
+    expect(html).not.toContain("</style><script>");
+  });
 });

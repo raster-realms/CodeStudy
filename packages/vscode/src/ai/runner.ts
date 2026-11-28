@@ -5,41 +5,49 @@ import { AnswerPanel } from "./panel/answerPanel.js";
 import { AiToolNotFoundError, type AiEvent, type AiProvider } from "./providers/provider.js";
 import { currentLength, currentProvider } from "./settings.js";
 import { SYSTEM_PROMPT } from "./systemPrompt.js";
-import { openCitation } from "./citations.js";
+import { openCitation, resolvePath } from "./citations.js";
+import { parseReply, type Reply } from "./notebook/blocks.js";
+import { resolveRefs } from "./notebook/refs.js";
 import type { Session } from "../sessions/sessionFile.js";
 import type { SessionStore } from "../sessions/sessionStore.js";
 import type { CodeSelection } from "./explain/prompts.js";
 
 export interface RunOptions {
-  /** Add the answer below this panel's answer instead of opening a new panel. */
+  /** Run in this notebook instead of opening a new one. */
   panel?: AnswerPanel;
+  /** The cell's type (default "chat") and question as shown (default the title). */
+  cellType?: string;
+  question?: string;
+  /** The answer is a cell's JSON (notebook/blocks.ts): parse it into typed blocks, resolve its references. */
+  structured?: boolean;
+  /** For a free answer: turns the AI's final text into what the cell shows (e.g. hide a JSON spec). */
+  present?: (text: string) => string;
   /** The run may add comments or a summary; refresh the review views as it goes. */
   changesReviews?: boolean;
-  /** Where the answer goes in `panel` (e.g. inside one section); by default it's added below what's there. */
-  place?: (markdown: string) => void;
-  /** Turns the AI's final text into what the panel shows (e.g. hide a JSON spec); the raw text is still returned. */
-  present?: (text: string) => string;
-  /** What kind of answer a new panel holds ("explain", "review"…), for its saved study session. */
+  /** What kind of notebook a new panel holds ("explain", "review"…), for its saved study session. */
   kind?: string;
-  /** The code an explanation is about, saved with the session so its section buttons work after reopening. */
+  /** The code a new notebook is about. */
   code?: CodeSelection;
-  /** The review this answer is about, so its saved session shows inside that review. */
+  /** The review a new notebook is about, so its saved session shows inside that review. */
   reviewId?: string;
 }
 
 export interface RunResult {
   panel: AnswerPanel;
+  cellId: string;
   /** The AI finished without error and wasn't stopped. */
   ok: boolean;
-  /** The AI's final text, before `present`. */
+  /** The AI's final text. */
   text: string;
+  /** For a structured cell: the reply as read (its blocks before reference checks, proposals, focus). */
+  reply?: Reply;
 }
 
 /** Runs the chosen AI provider and shows its progress and answer in an answer panel. */
 export class AiRunner {
   /** The most recent panel (read by the integration tests). */
   lastPanel: AnswerPanel | undefined;
-  /** Called for every new or reopened panel, to wire what every panel has (each section's prompt). */
+  /** Called for every new or reopened panel, to wire what every panel has (running cells from its input box). */
   onPanel: (panel: AnswerPanel) => void = () => {};
   private readonly mcpScript: string;
 
@@ -77,7 +85,10 @@ export class AiRunner {
     return currentProvider().shortName;
   }
 
-  /** Returns the panel and whether the AI finished, or undefined when there's no repository. */
+  /**
+   * Runs one notebook cell: adds it (or clears it to run again), shows the AI's steps in it, then its answer. Returns
+   * undefined when there's no repository.
+   */
   async run(title: string, prompt: string, opts: RunOptions = {}): Promise<RunResult | undefined> {
     const repo = await requireRepo();
     if (!repo) return;
@@ -89,40 +100,56 @@ export class AiRunner {
       Object.assign(panel, { kind: opts.kind ?? "answer", code: opts.code, reviewId: opts.reviewId });
       this.onPanel(panel);
     }
-    const show = opts.place ?? ((markdown: string) => (opts.panel ? panel.appendMarkdown(markdown) : panel.setMarkdown(markdown)));
+    const type = opts.cellType ?? "chat";
+    const question = opts.question ?? title;
+    const cell = panel.addCell(type, question);
+    const fail = (markdown: string, status: "error" | "stopped" = "error") => panel.setCellOutput(cell.id, [{ type: "text", text: markdown }], status);
     panel.onStop = () => abort.abort();
     panel.aiName = name;
     panel.setStatus("running", `${name} is working…`);
-    if (opts.panel) {
-      panel.addStep(`— ${title} —`);
-      panel.reveal();
-    }
+    panel.reveal();
     this.lastPanel = panel;
     const started = Date.now();
     let ok = false;
     let gotResult = false;
     let text = "";
+    let reply: Reply | undefined;
+    let done: Promise<void> = Promise.resolve();
 
     const onEvent = (e: AiEvent) => {
-      if (e.kind === "init" && !e.toolsConnected) panel.addStep(`⚠ CodeStudy tools did not start (${e.toolsStatus})`);
-      if (e.kind === "toolError") panel.addStep(`✗ ${e.text.slice(0, 200)}`);
+      if (e.kind === "init" && !e.toolsConnected) panel.cellStep(cell.id, `⚠ CodeStudy tools did not start (${e.toolsStatus})`);
+      if (e.kind === "toolError") panel.cellStep(cell.id, `✗ ${e.text.slice(0, 200)}`);
       if (e.kind === "tool") {
-        panel.addStep(e.step);
+        panel.cellStep(cell.id, e.step);
         if (opts.changesReviews && /add_comment|set_review_summary/.test(e.name)) this.onReviewsChanged();
       }
       if (e.kind === "result") {
         gotResult = true;
         if (e.notSignedIn) {
-          show(provider.notSignedInHelp());
+          fail(provider.notSignedInHelp());
           panel.setStatus("error", `${name} is not signed in`);
           return;
         }
-        if (e.usage) panel.addUsage(title, e.usage);
+        if (e.usage) panel.cellUsage(cell.id, e.usage);
         ok = e.ok;
         text = e.text;
-        show(ok && opts.present ? opts.present(text) : text);
         const secs = Math.round((e.durationMs ?? Date.now() - started) / 1000);
-        panel.setStatus(ok ? "done" : "error", ok ? `Done in ${secs}s` : `${name} stopped with an error`);
+        if (!ok) {
+          fail(text || `${name} stopped with an error`);
+          panel.setStatus("error", `${name} stopped with an error`);
+          return;
+        }
+        if (opts.structured) {
+          reply = parseReply(text);
+          const parsed = reply;
+          done = resolveRefs(parsed.blocks, (p) => resolvePath(repo.root, p)).then((blocks) => {
+            panel.setCellOutput(cell.id, blocks);
+            panel.setProposals(parsed.proposals);
+          });
+        } else {
+          panel.setCellOutput(cell.id, [{ type: "text", text: opts.present ? opts.present(text) : text }]);
+        }
+        panel.setStatus("done", `Done in ${secs}s`);
       }
     };
 
@@ -136,26 +163,29 @@ export class AiRunner {
         signal: abort.signal,
         onEvent,
       });
-      if (abort.signal.aborted) panel.setStatus("stopped", "Stopped");
-      else if (!gotResult) {
-        show("```\n" + (stderr.trim() || `${name} exited with code ${exitCode}`) + "\n```");
+      if (abort.signal.aborted) {
+        fail("*Stopped.*", "stopped");
+        panel.setStatus("stopped", "Stopped");
+      } else if (!gotResult) {
+        fail("```\n" + (stderr.trim() || `${name} exited with code ${exitCode}`) + "\n```");
         panel.setStatus("error", `${name} did not finish`);
       }
     } catch (e) {
       if (e instanceof AiToolNotFoundError) {
-        show(provider.notFoundHelp());
+        fail(provider.notFoundHelp());
         panel.setStatus("error", `${name} not found`);
         offerSettings(provider);
       } else {
-        show("```\n" + String((e as Error).message ?? e) + "\n```");
+        fail("```\n" + String((e as Error).message ?? e) + "\n```");
         panel.setStatus("error", `Failed to start ${name}`);
       }
     } finally {
       if (opts.changesReviews) this.onReviewsChanged();
     }
+    await done;
     const finished = ok && !abort.signal.aborted;
     if (finished) await this.saveSession(panel);
-    return { panel, ok: finished, text };
+    return { panel, cellId: cell.id, ok: finished, text, reply };
   }
 }
 

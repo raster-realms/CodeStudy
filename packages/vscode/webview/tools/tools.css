@@ -47,7 +47,7 @@
 .tool .example .desc { font-size: 0.88em; color: var(--vscode-descriptionForeground); }
 .tool .example .expected { font-size: 0.88em; font-family: var(--vscode-editor-font-family); }
 .tool .grid { display: grid; grid-template-columns: minmax(240px, 1.2fr) minmax(180px, 1fr); gap: 24px; }
-#answer .tool .outputs td { padding: 3px 10px 3px 0; border: none; }
+#cells .tool .outputs td { padding: 3px 10px 3px 0; border: none; }
 .tool .outputs td.value { font-family: var(--vscode-editor-font-family); font-size: 1.15em; font-weight: 600; }
 .tool .stepbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
 .tool .step-slider { flex: 1; min-width: 120px; accent-color: var(--cs-solid); }
@@ -63,7 +63,7 @@
 .tool .callstack { margin: 0; padding-left: 20px; font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
 .tool .callstack li.top { color: var(--cs-solid); font-weight: 600; }
 .tool .vars { border-collapse: collapse; font-family: var(--vscode-editor-font-family); font-size: 0.92em; align-self: start; }
-#answer .tool .vars td { padding: 2px 10px 2px 0; border: none; }
+#cells .tool .vars td { padding: 2px 10px 2px 0; border: none; }
 .tool .vars tr.changed td { color: var(--cs-solid); font-weight: 600; }
 
 /* Plotter */

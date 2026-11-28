@@ -9,7 +9,7 @@ This is for people working on CodeStudy. For using it, see the [user guide](user
 - [The MCP server](#the-mcp-server)
 - [The VS Code extension](#the-vs-code-extension)
 - [Running Claude Code](#running-claude-code)
-- [The answer panel](#the-answer-panel)
+- [The notebook](#the-notebook)
 - [Finding the method or class to explain](#finding-the-method-or-class-to-explain)
 - [Prompts](#prompts)
 - [Testing](#testing)
@@ -87,27 +87,27 @@ packages/
         commands.ts      Rename, Trash, Restore, Delete
       ai/
         index.ts         registers every AI command (+ provider-neutral twins, Open session, test hooks)
-        runner.ts        AiRunner: runs the chosen provider into an answer panel, saves the session
+        runner.ts        AiRunner: runs the chosen provider into a notebook cell, saves the session
         settings.ts      provider registry, response length, accent colour
         length.ts        response lengths and their prompt rules
         systemPrompt.ts  CodeStudy's rules for every run
         source.ts        which file/commit the active editor shows
         providers/       provider.ts (the contract) · claudeCode.ts · claudeStream.ts · lmStudio.ts ·
                          openAiLoop.ts (tool loop for local models) · localTools.ts
-        panel/           answerPanel.ts · markdown.ts · blocks.ts · sections.ts · toolHost.ts (live tools) · usage.ts ·
-                         exportFormats.ts · exportSession.ts
+        notebook/        blocks.ts (typed blocks, parseReply) · cells.ts (cell types, Markdown, history, older
+                         sessions) · prompts.ts (a cell's prompt) · render.ts · refs.ts · focus.ts · commands.ts
+        panel/           answerPanel.ts (the notebook panel) · markdown.ts · blocks.ts · sections.ts · toolHost.ts
+                         (live tools) · usage.ts · exportFormats.ts · exportSession.ts
         review/          commands.ts · prompts.ts      Review, Review This File, Ask
-        explain/         commands.ts · prompts.ts · sections.ts · target.ts · scope.ts
-        followUp/        commands.ts · prompts.ts: the prompt at the bottom of every section
-        ask/             commands.ts · prompts.ts      Ask Claude…: a study session from your own question
-        chat.ts          the 💬 Chat section (first answer of Ask and Explain) and Ask's FOCUS line
+        explain/         commands.ts · prompts.ts · target.ts · scope.ts
+        ask/             commands.ts      Ask Claude…: a notebook from your own question
         citations.ts     opening `path:line` references (citationPath.ts: cleaning the path up, pure)
         why/             commands.ts · prompts.ts      Why Is This Line Like This?
         port/            portSpec.ts · prompts.ts · runSpec.ts: what the Playground and the Plotter share
         playground/      commands.ts · prompts.ts · spec.ts · editorStepper.ts
         plot/            commands.ts · prompts.ts · spec.ts
-    webview/             the answer panel's page
-      answer.css · answer.js · zoom.js · blocks/   the page and its block modules (tool.js hosts the live tools)
+    webview/             the notebook's page
+      answer.css · notebook.css · answer.js · zoom.js · blocks/   the page and its block modules (tool.js hosts the live tools)
       tools/             playground.js · plot.js · tools.css: the live tools drawn inside an answer
       shared/            ui.js (helpers, controls) · port.js (the sealed-off worker) · chart.js
     test/                integration tests run inside VS Code, plus a fake Claude
@@ -376,12 +376,15 @@ claude -p
 | `text` | assistant text (kept as a fallback answer) |
 | `result` | the final result: ok/error, text, duration |
 
-`ai/runner.ts` ties it together. `AiRunner.run(title, prompt, {panel?, changesReviews?})` creates a panel (or appends
-to an existing one), runs Claude, streams steps into it, and returns `{panel, ok}`. For review commands it calls
+`ai/runner.ts` ties it together. `AiRunner.run(title, prompt, {panel?, cellType?, question?, structured?, changesReviews?})`
+adds a cell to a notebook (a new one without `panel`), runs Claude, streams steps into the cell, puts the answer in
+it (parsed into typed blocks when `structured`), and returns `{panel, cellId, ok, text, reply}`. For review commands it calls
 `onReviewsChanged` as soon as Claude calls `add_comment`/`set_review_summary`, so comments appear while Claude is
 still working.
 
-## The answer panel
+## The notebook
+
+The decisions behind it are in [ADR 0001](adr/0001-notebook-answers.md).
 
 `ai/panel/answerPanel.ts` is a `WebviewPanel` with scripts enabled under a strict Content Security Policy:
 
@@ -390,56 +393,63 @@ default-src 'none'; style-src <webview> 'unsafe-inline'; font-src <webview>;
 img-src <webview> https: data:; script-src 'nonce-<random>'; worker-src blob:
 ```
 
-- Markdown is rendered in the extension host with `markdown-it` (`html: false`, so nothing in Claude's answer can
-  inject markup or script) and `@vscode/markdown-it-katex` for `$…$`/`$$…$$`.
-- Inline code matching `path:line` or `path:start-end` becomes a link; clicking posts `open` to the extension, which
-  opens the file at that line.
-- Fenced `mermaid` blocks become `<pre class="mermaid">` with escaped text. The webview loads the bundled
-  `mermaid.min.js` (by nonce) and calls `mermaid.run` with `securityLevel: "strict"` and a dark or light theme. It
-  re-renders only when the answer HTML changes, then posts back how many diagrams it drew.
+**Cells.** A notebook is a list of cells (`notebook/cells.ts`): `{id, type, question, status, output, usage}`. The
+types are `chat`, `math`, `pseudo`, `uml` (labelled Diagram), `used`, `playground`, `plot`, and `review` (a review's
+own run; not offered in the input box). New cells always go at the end. The page posts `run` with a type and a
+question; `wireNotebook` (set on every new or reopened panel through `runner.onPanel`) makes `panel.onRun` call
+`runCell` in `notebook/commands.ts`:
+
+- **Playground and Plot** go to `runPlayground`/`runPlot` with the pinned code (without pinned code the cell says
+  what to do instead). The cell ends as an intro text block and a `tool` block.
+- **Every other type** builds `cellPrompt()` (`notebook/prompts.ts`, pure): the cell type and its guidance, the
+  pinned code or the review, a summary of the cells so far (`history()`, the last 4,000 characters), the length
+  rule, and `FORMAT`: reply with one JSON block `{"blocks": [...], "proposals": {type: [questions]}, "focus": ...}`.
+  `focus` (the code the answer is about) is asked for only when nothing is pinned; `pinFocus` then pins it.
+
+**Typed blocks** (`notebook/blocks.ts`, pure): `answer`, `points` (text, why, ref), `flow` (steps), `formula` (LaTeX
+and a symbol table), `diagram` (Mermaid), `code`, `findings` (severity high/medium/low), `table`, `details`,
+`question` (with up to four reply options), `text` (Markdown) and `tool`. `parseReply` reads bare JSON or the last
+```json block, drops unknown blocks, caps list lengths and the proposals; anything else becomes one `text` block,
+so nothing is lost. Runs that aren't cells of this format (reviews, Why, Ask about a review) end as a `text` block
+too.
+
+**References** (`notebook/refs.ts`): every `ref` goes through `resolvePath(root, written)` in `ai/citations.ts`
+(exact path, else the shortest `findFiles` match of its suffix). `:238` takes the file of the ref before it;
+references to files that don't exist are dropped.
+
+**Drawing.** `notebook/render.ts` turns blocks into HTML in the extension host: strings escaped, Markdown through
+`markdown-it` (`html: false`) with `@vscode/markdown-it-katex`, references as `<a class="cite chip" data-open>`,
+reply options as `<button class="reply" data-reply>`. A `text` block is split by `panel/blocks.ts` into its own
+text, formula, diagram and code blocks. Every block gets a key (`cellId:kind:hash:n`). Updates are batched (100 ms)
+and posted as one `update`: the cells (with labels, steps while running, blocks), the cell types, the proposals
+(defaults until the first answer), the pinned code, the tools, usage and status.
+
+**The page** (`webview/answer.js`, `notebook.css`): the cells, each an In line (number, type, question, fold and
+delete buttons) and an Out part, then the input box (type chips, proposals, the question; `/type` at the start of
+the question picks the type). It keeps every cell's and block's element while its key is unchanged, so diagrams
+aren't redrawn, folded cells stay folded and live tools keep running. `webview/blocks/registry.js` draws each block
+through the module registered for its kind, which adds its hover toolbar; Mermaid draws new diagrams (`strict`,
+dark or light theme) and the page reports how many are drawn.
+
 - KaTeX CSS and fonts and Mermaid are served from `dist/katex` and `dist/mermaid` (the only `localResourceRoots`).
-- Updates are batched (100 ms) and posted as one `update` message: status, steps, HTML and action buttons.
-- **Action buttons** (`setActions`) render under the answer; a click posts `action` with the id, which calls
-  `panel.onAction` (ignored while a run is in progress). Explain uses this for its sections.
-- `appendMarkdown` adds a section under the current answer; `snapshot()` exposes the state to tests.
-- **Section prompts** (`ai/followUp/`). Every section on the page ends with a prompt box (`answer.js`'s `askForm`).
-  Submitting posts `ask` with the section's number among the answer's sections; the panel calls `onAsk`, which
-  `wireSectionPrompts` sets on every new or reopened panel (through `runner.onPanel`). `panel/sections.ts` (pure,
-  unit-tested) finds the sections in the markdown exactly as the page groups them (top-level `#`/`##` headings) and
-  `insertIntoSection` adds text at a section's end, turning its `#`/`##` headings into `###` so it can't start new
-  sections. A question in a Playground or Plot section runs `runSpec` as a follow-up (the request added to the tool's
-  prompt, a `###` heading, the new tool's marker inserted into that section); any other section runs
-  `followUp/prompts.ts`'s `sectionPrompt` (the section's heading and text, the code or the review, the question) with
-  `place` set so the answer lands in that section.
-- **Reopening old sessions.** A session with code but no live Playground or Plot (saved before tools were live, or
-  whose run failed) gets those buttons offered again by `codestudy.session.open`.
 - **Token usage.** Claude Code's result message carries `usage` (uncached input, cache read, cache write, output) and
-  `total_cost_usd`; `claudeStream.ts` parses them into an `AiUsage`, the runner calls `panel.addUsage(title, usage)`
-  per run, and `panel/usage.ts` (pure, unit-tested) formats the header badge and the per-run table with a total.
+  `total_cost_usd`; `claudeStream.ts` parses them into an `AiUsage`, the runner records them per cell, and
+  `panel/usage.ts` (pure, unit-tested) formats the header badge and the per-cell table with a total.
 - **Close-up view** (`webview/zoom.js`): clicking a drawn diagram or a `.katex-display` clones it into a full-screen
   overlay with CSS-transform zoom and pan. The clone keeps its id, because Mermaid scopes each diagram's styles and
-  arrow markers to it. `window.CodeStudyZoom.open(el)` lets block toolbars open it.
-- **Blocks.** `panel/blocks.ts` (pure, unit-tested) splits the answer's markdown into blocks: `formula` (display
-  math), `diagram` (```mermaid), `code` (other fences) and `text` (everything else, a new block at each top-level
-  heading), and `tool` (a live tool, see below). Each block carries its rendered HTML, its own source and a key made
-  of its kind, a hash of its HTML and source, and how many identical blocks came before it. Keys don't depend on
-  position, so text inserted into an earlier section leaves every other block's key alone. On the page, `webview/blocks/registry.js` draws each block
-  through the module registered for its kind (`blocks/text.js`, `diagram.js`, `formula.js`, `code.js`, `tool.js`),
-  which adds that kind's hover toolbar. `answer.js` groups the blocks into **sections**: each top-level `#`/`##`
-  heading starts a `<details>` box titled by that heading (the heading moves into its `<summary>`). It keeps the
-  element of every block and section whose key is unchanged, so earlier diagrams aren't redrawn, folded sections
-  stay folded, and live tools keep running when a section is added.
-  Toolbar actions go to the extension as `copy` (to the clipboard) and `saveSvg` (save dialog) messages.
-  **Adding a block kind:** recognise it in `blocks.ts`, add `webview/blocks/<kind>.js` calling
-  `CodeStudyBlocks.register(kind, { tools, decorate })`, and list the script in `BLOCK_SCRIPTS` in `answerPanel.ts`.
+  arrow markers to it.
+- **Adding a block kind:** add it to `TypedBlock` and `readBlock` in `notebook/blocks.ts`, its Markdown in
+  `blockMarkdown`, its HTML in `notebook/render.ts`, and describe it in `FORMAT`. For new page behaviour add
+  `webview/blocks/<kind>.js` calling `CodeStudyBlocks.register(kind, { tools, decorate })` and list it in
+  `BLOCK_SCRIPTS` in `answerPanel.ts`.
 - **Accent colour.** The pages use CSS variables `--cs-a`, `--cs-b` (gradient) and `--cs-solid`. `currentAccent()` in
-  `ai/settings.ts` maps `codestudy.ui.accentColor` to them; the answer panel sends them with every update, and when
-  they change the page asks its live tools to redraw (the Plotter's curves are drawn in them).
+  `ai/settings.ts` maps `codestudy.ui.accentColor` to them; the panel sends them with every update, and when they
+  change the page asks its live tools to redraw.
 - **Export** (`panel/exportFormats.ts` pure and unit-tested, `panel/exportSession.ts` the dialogs and file writes):
-  the panel asks the page to `collect` the answer as drawn (HTML with inline SVG diagrams, each SVG on its own, and
-  the theme), then writes Markdown (the panel's markdown plus a usage table), a standalone HTML page (KaTeX
-  stylesheet of the bundled version from a CDN, injected at build time as `__KATEX_VERSION__`) or one `.svg` per
-  diagram.
+  the panel asks the page to `collect` the notebook as drawn (HTML with inline SVG diagrams, without buttons, every
+  cell unfolded, live tools replaced by their written summary, each SVG on its own, and the theme), then writes
+  Markdown (`notebookMarkdown` plus a usage table), a standalone HTML page (KaTeX stylesheet of the bundled version
+  from a CDN, injected at build time as `__KATEX_VERSION__`) or one `.svg` per diagram.
 
 ## Finding the method or class to explain
 
@@ -470,7 +480,7 @@ Explain's scope rules (`pickTarget()` in `ai/explain/commands.ts`):
 | **Explain This Method/Class** | that kind, or a message if there's none |
 | **Explain This Line** | `line` |
 
-`line` gets one short paragraph and no buttons. Other scopes get one paragraph, then the five section buttons.
+Every scope opens a notebook with the code pinned and a first 💬 Chat cell asking what it does.
 
 ## Prompts
 
@@ -482,8 +492,7 @@ shown as markdown, use `$` math, get facts from tools and say when something cou
 |---|---|---|
 | `reviewPrompt(id, fileCount)` | Review with Claude | read diffs (or pick 15–25 files when over 40), comment only on real issues, write the summary: What changed / Risks / Where to look first |
 | `reviewFilePrompt(id, path)` | Review This File | one file's diff and context, comments on that file, no summary |
-| `explainPrompt(selection, length)` | Explain | one paragraph, its sentence count set by the length |
-| `explainSectionPrompt(selection, id)` | section buttons | `pseudo`, `math`, `examples`, `used`, `uml` (class diagram for classes, sequence diagram otherwise) |
+| `cellPrompt({type, question, pinned, reviewId, history, length})` | every notebook cell but Playground and Plot | see [The notebook](#the-notebook) |
 | `whyLinePrompt(path, line, text, rev)` | Why is this line | blame → commit → follow moves → review comments |
 | `askPrompt(id, question)` | Ask | free question about a review |
 
@@ -491,8 +500,8 @@ Code over 12,000 characters isn't inlined; the prompt gives the range and Claude
 
 **Response length.** `codestudy.ai.responseLength` (`brief` | `short` | `normal` | `detailed`) is read by
 `currentLength()` in `ai/settings.ts` on every run. `run()` appends `lengthRule(length)` to the task prompt (nothing
-for `normal`), and Explain's first paragraph uses the matching sentence count (Brief: 2–3, Normal: 3–5, Detailed:
-6–8). The answer panel's **Length** slider writes the same setting through `setLength()`, and every open panel
+for `normal`), and a cell's prompt adds a cap on list lengths (Brief: at most 3 items, Detailed: up to 8). The
+notebook's **Length** slider writes the same setting through `setLength()`, and every open panel
 redraws its slider when the setting changes.
 
 ## Ports: Examples & Playground, and the Plotter
@@ -543,17 +552,17 @@ outputs and refuses a spec with none left. `webview/tools/plot.js` samples 120 p
 worker call, the other inputs at their sliders, and draws them with `shared/chart.js` (axes, legend, hover crosshair;
 kept curves dashed).
 
-Entry points: the 🧪 Examples & Playground and 📈 Plot section buttons (`explain/commands.ts` routes them to
-`runPlayground` and `runPlot`), and **Examples & Playground with Claude** / **Plot with Claude**
+Entry points: Playground and Plot cells (`notebook/commands.ts`'s `runCell` routes them to `runPlayground` and
+`runPlot`, with the cell's question as the request when it isn't the default one), and **Examples & Playground with Claude** / **Plot with Claude**
 (`codestudy.claude.playground`, `codestudy.claude.plot`), which use `explain/target.ts`'s `selectCode("auto")` and
 refuse a single line.
 
 ## Study sessions
 
-`src/sessions/`. Every finished AI run saves its answer panel as a study session: `AiRunner.saveSession()` after each
-successful run, and again when an explanation's section buttons change. `AnswerPanel.toSession()` gives the session:
-the panel's markdown, plus details (id, title, kind, created/updated, AI, the code an explanation is about, the
-section buttons still shown, token usage).
+`src/sessions/`. Every finished AI run saves its notebook as a study session: `AiRunner.saveSession()` after each
+successful run, and when a cell is deleted. `AnswerPanel.toSession()` gives the session: the notebook as Markdown
+(`notebookMarkdown`), plus details (id, title, kind, created/updated, AI, the pinned code, the live tools' specs,
+token usage, and `notebook`: `{version: 2, cells, proposals}` with every cell's typed blocks).
 
 - **Format** (`sessionFile.ts`, pure, unit-tested): one Markdown file per session. The first line is an HTML
   comment holding the details as JSON (with `--` escaped so it can't end the comment early); then `# title` and the
@@ -561,9 +570,10 @@ section buttons still shown, token usage).
 - **Store** (`sessionStore.ts`): the folder is `.codestudy/sessions` in the repository, or the workspace's private
   VS Code storage, per `codestudy.sessions.location`; it forgets its file index when the setting changes. It lists,
   loads, saves, updates (rename, trash) and deletes, and fires `onDidChange` so the sidebar redraws.
-- **Reopening** (`codestudy.session.open` in `ai/index.ts`): `AiRunner.restore()` makes a panel with the session's id,
-  answer and usage, and, for an explanation, `offerSections()` offers the buttons not used yet. Using one runs the AI
-  and updates the same file.
+- **Reopening** (`codestudy.session.open` in `ai/index.ts`): `AiRunner.restore()` makes a notebook with the session's
+  id, cells, tools and usage, without running the AI. A session saved before notebooks has no `notebook`; `fromLegacy`
+  turns its Markdown into cells, one per `##` section (the type guessed from the heading), tool markers into tool
+  blocks. A new cell runs the AI and updates the same file.
 
 ## Licence
 
@@ -595,8 +605,9 @@ with one review holding two AI suggestions. The suite checks, through the real c
 5. Dismiss hides the thread but keeps it stored.
 6. Review with Claude: the comment and summary land in the review through the bundled MCP server; the panel shows the
    steps and the answer; the Claude Code flags are right.
-7. Explain: one paragraph, section buttons; Pseudocode, Math and UML append sections and the diagram really draws;
-   token usage adds up; export writes Markdown, HTML and SVG; Examples & Playground loads its first example, records
+7. Explain opens a notebook with a typed Chat cell (references resolved, missing ones dropped, an ask-back question);
+   Math, Diagram, Pseudocode and Where used cells, with the diagram really drawn; cells deleted; a reply that isn't
+   JSON kept as text; token usage adds up; export writes Markdown, HTML and SVG; Examples & Playground loads its first example, records
    steps, goes to a step's line, recomputes when an input changes, and stops a port that hangs; the Plotter draws its
    first suggestion (one curve per compared value) and switches to another; the method is found by braces and
    highlighted; a single line gets no buttons; response length reaches the prompt; Review This File comments without
@@ -608,7 +619,7 @@ with one review holding two AI suggestions. The suite checks, through the real c
 Claude is replaced by `test/fake-claude.cjs` (via `codestudy.claudePath`), which reads the prompt, connects to the
 MCP server from the `--mcp-config` the extension wrote, makes real tool calls, prints stream-json, and logs its
 arguments and prompt for the assertions. Hidden commands (`codestudy._renderedThreads`, `_treeRoots`,
-`_reviewRows`, `_lastAnswer`, `_answerAction`, `_exportAnswer`, `_playground`, `_playgroundSet`, `_playgroundStep`, `_plot`,
+`_reviewRows`, `_lastAnswer`, `_cellRun`, `_cellDelete`, `_exportAnswer`, `_playground`, `_playgroundSet`, `_playgroundStep`, `_plot`,
 `_plotChoose`, `_sessions`…) let the suite see and drive the UI. `runTest.mjs` also starts a stand-in for
 LM Studio's server.
 

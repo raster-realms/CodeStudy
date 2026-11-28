@@ -2,15 +2,14 @@ import * as vscode from "vscode";
 import type { CodeSelection } from "../explain/prompts.js";
 import { codeTitle, selectCode } from "../explain/target.js";
 import type { AnswerPanel } from "../panel/answerPanel.js";
-import { runSpec, type FollowUp, type SpecTool } from "../port/runSpec.js";
+import { runSpec, type SpecCell, type SpecTool } from "../port/runSpec.js";
 import type { AiRunner, RunResult } from "../runner.js";
 import { playgroundPrompt } from "./prompts.js";
 import { describeSpec, parseSpec, summarizeSpec, type PlaygroundSpec } from "./spec.js";
 
 const playground: SpecTool<PlaygroundSpec> = {
   kind: "playground",
-  heading: "## 🧪 Examples & Playground",
-  sectionTitle: "🧪 Examples & Playground",
+  question: "Examples & Playground",
   title: (s) => `Examples & Playground: ${codeTitle(s)}`,
   prompt: playgroundPrompt,
   parse: parseSpec,
@@ -23,8 +22,8 @@ const playground: SpecTool<PlaygroundSpec> = {
  * Asks for worked examples and a steppable port of the code, and adds them to the answer as a live section (or, for a
  * follow-up, inside the section it was asked in).
  */
-export function runPlayground(runner: AiRunner, s: CodeSelection, panel?: AnswerPanel, follow?: FollowUp): Promise<RunResult | undefined> {
-  return runSpec(runner, playground, s, panel, follow);
+export function runPlayground(runner: AiRunner, s: CodeSelection, panel?: AnswerPanel, cell?: SpecCell): Promise<RunResult | undefined> {
+  return runSpec(runner, playground, s, panel, cell);
 }
 
 /** Playground with Claude (right-click), and the 🧪 Examples & Playground button under an explanation. */

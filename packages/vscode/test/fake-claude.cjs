@@ -29,16 +29,26 @@ async function main() {
   let result;
   const review = /Review CodeStudy review (cr-[0-9a-f]+)/.exec(prompt);
   const oneFile = /Review one file of CodeStudy review (cr-[0-9a-f]+): `([^`]+)`/.exec(prompt);
-  const sectionAsk = /You're continuing one section of a study[\s\S]*The section is "([^"]+)"[\s\S]*The user asks, in this section: (.*)/.exec(prompt);
-  const freeAsk = /The user asks about the code in this repository: (.*)/.exec(prompt);
-  if (freeAsk) {
-    // Ask Claude…: a chat answer, ending with the code it's about when nothing was selected.
-    const focus = /FOCUS: path:start-end/.test(prompt) ? "\n\nFOCUS: car.ts:1-3 method speed" : "";
-    result = `Short answer to: ${freeAsk[1]}${focus}`;
-  } else if (sectionAsk) {
-    // A section's prompt: answered in that section, under a ### heading (a ## one would be turned into ###).
-    result = `## ${sectionAsk[2]}
-More about ${sectionAsk[1]}: $$w = 3$$`;
+  // A notebook cell (src/ai/notebook/prompts.ts): answered in the JSON format, by cell type.
+  const cell = /This is one cell of a CodeStudy notebook[\s\S]*?This cell is: ([^.]+)\./.exec(prompt);
+  const cellQuestion = /The user asks: (.*)/.exec(prompt)?.[1] ?? "";
+  if (cell && /prose please/.test(cellQuestion)) {
+    result = "Just prose, not the JSON asked for.";
+  } else if (cell) {
+    const proposals = { chat: ["Why double it?"], math: ["How is speed doubled?"], pseudo: ["As pseudocode"], uml: ["Who calls speed?"], used: ["Where is speed used?"], playground: ["Try different speeds"], plot: ["Speed against time"] };
+    const blocks = {
+      Chat: [
+        { type: "answer", text: "Linear interpolation between two speeds." },
+        { type: "points", items: [{ text: "Returns the doubled speed", why: "it was 1 before", ref: "car.ts:2" }, { text: "Ends here", ref: ":3" }, { text: "Gone", ref: "nope.ts:1" }] },
+        { type: "question", text: "Speed or doubling?", options: ["Speed", "Doubling"] },
+      ],
+      Math: [{ type: "answer", text: "It doubles." }, { type: "formula", latex: "v = 2t", symbols: [{ symbol: "v", code: "speed", meaning: "the result" }], ref: "car.ts:2" }],
+      Diagram: [{ type: "answer", text: "Car calls the engine." }, { type: "diagram", mermaid: "sequenceDiagram\n  Car->>Engine: speed()" }],
+      Pseudocode: [{ type: "answer", text: "One step." }, { type: "code", lang: "text", code: "RETURN 2" }],
+      "Where used": [{ type: "answer", text: "Nowhere yet." }, { type: "points", items: [{ text: "No callers", ref: "car.ts:1" }] }],
+    }[cell[1]] ?? [{ type: "answer", text: "Answer." }];
+    const focus = /"focus": the one function/.test(prompt) ? "car.ts:1-3 method speed" : undefined;
+    result = "```json\n" + JSON.stringify({ blocks, proposals, focus }) + "\n```";
   } else if (oneFile) {
     await call("get_review", { reviewId: oneFile[1] });
     await call("get_diff", { reviewId: oneFile[1], path: oneFile[2] });

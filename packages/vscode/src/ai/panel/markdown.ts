@@ -36,6 +36,9 @@ const md = createMarkdown();
 
 export const renderMarkdown = (markdown: string): string => md.render(markdown);
 
+/** One line of markdown (no paragraph around it): for the short text fields of typed blocks. */
+export const renderInline = (markdown: string): string => md.renderInline(markdown);
+
 /** The answer's tokens, parsed exactly as it's drawn (for finding its sections). */
 export const parseMarkdown = (markdown: string) => md.parse(markdown, {});
 

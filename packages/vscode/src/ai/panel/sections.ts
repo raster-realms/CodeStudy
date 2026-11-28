@@ -1,6 +1,6 @@
 /**
- * An answer's sections: each top-level `#` or `##` heading starts one, as the page draws them (a fold-away box per
- * heading). Used to put a follow-up answer at the end of the section it was asked in. Pure, no VS Code imports.
+ * The sections of an answer saved before notebooks: each top-level `#` or `##` heading starts one. Opening such a
+ * session turns each section into a notebook cell (notebook/cells.ts fromLegacy). No VS Code imports.
  */
 import { parseMarkdown } from "./markdown.js";
 
@@ -25,44 +25,7 @@ export function sectionsOf(markdown: string): Section[] {
   return sections;
 }
 
-/** The tool a section is for, by its heading ("🧪 Examples & Playground…", "📈 Plot…"), if any. */
-export function toolKindOfHeading(heading: string): "playground" | "plot" | undefined {
-  if (/^🧪\s*Examples & Playground/.test(heading)) return "playground";
-  if (/^📈\s*Plot/.test(heading)) return "plot";
-  return undefined;
-}
-
 /** What a section says, without its heading. */
 export function sectionText(markdown: string, section: Section): string {
   return markdown.split("\n").slice(section.start + 1, section.end).join("\n").trim();
-}
-
-/**
- * Adds `text` at the end of section `index` (at the end of the answer if there's no such section). Its `#` and `##`
- * headings become `###`, so it stays inside that section instead of starting new ones.
- */
-export function insertIntoSection(markdown: string, index: number, text: string): string {
-  const section = sectionsOf(markdown)[index];
-  const added = demoteHeadings(text.trim());
-  if (!section) return `${markdown.trimEnd()}\n\n${added}`;
-  const lines = markdown.split("\n");
-  let at = section.end;
-  while (at > section.start + 1 && lines[at - 1].trim() === "") at--;
-  // A blank line before it, and one after it unless the section already ends with one.
-  const blankAfter = at < lines.length && lines[at].trim() !== "" ? [""] : [];
-  lines.splice(at, 0, "", ...added.split("\n"), ...blankAfter);
-  return lines.join("\n");
-}
-
-/** `#` and `##` headings become `###`; code fences are left alone. */
-export function demoteHeadings(text: string): string {
-  let fence: string | undefined;
-  return text
-    .split("\n")
-    .map((line) => {
-      const f = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-      if (f && (!fence || f[0] === fence[0])) fence = fence ? undefined : f;
-      return !fence && !f && /^#{1,2}\s/.test(line) ? line.replace(/^#{1,2}/, "###") : line;
-    })
-    .join("\n");
 }

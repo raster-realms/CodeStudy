@@ -5,10 +5,13 @@ import { ACCENT_SETTING, LENGTH_SETTING, currentAccent, currentLength, setLength
 import type { AiUsage } from "../providers/provider.js";
 import type { Session, ToolLink } from "../../sessions/sessionFile.js";
 import type { CodeSelection } from "../explain/prompts.js";
+import type { TypedBlock } from "../notebook/blocks.js";
+import { CELL_TYPES, cellType, fromLegacy, history, newCell, notebookMarkdown, type Cell, type CellStatus } from "../notebook/cells.js";
+import { defaultProposals } from "../notebook/prompts.js";
+import { renderCell } from "../notebook/render.js";
+import type { Block } from "./blocks.js";
 import type { SessionExport } from "./exportFormats.js";
 import { exportSession, saveDiagram, writeExport, type ExportFormat, type RenderedAnswer } from "./exportSession.js";
-import { renderBlocks } from "./markdown.js";
-import { insertIntoSection, sectionText, sectionsOf, toolKindOfHeading } from "./sections.js";
 import { ToolHost, type ToolMessage } from "./toolHost.js";
 import { usageView, type UsageEntry } from "./usage.js";
 
@@ -34,37 +37,42 @@ const BLOCK_SCRIPTS = [
   "webview/answer.js",
 ];
 
-/** A button under the answer, e.g. "🧮 Math". Clicking it calls `onAction` with its id. */
-interface PanelAction {
-  id: string;
-  label: string;
+/** A request to run a new cell at the end of the notebook. */
+export interface RunRequest {
+  type: string;
+  question: string;
 }
 
 /** Messages the page script (webview/answer.js) sends. */
 type PageMessage =
   | { type: "ready" | "stop" | "export" }
-  | ({ type: "collected" } & RenderedAnswer)
+  | ({ type: "collected"; theme?: string; bodyClass?: string } & RenderedAnswer)
   | { type: "copy"; text: string }
   | { type: "saveSvg"; svg: string }
   | { type: "open"; target: string }
-  | { type: "action"; id: string }
-  | { type: "ask"; section: number; question: string; makeLive?: boolean }
+  | { type: "run"; cellType: string; question: string }
+  | { type: "deleteCell"; id: string }
   | ToolMessage
   | { type: "length"; length: number }
   | { type: "rendered"; diagrams: number };
 
 /**
- * A webview page that shows an AI run: live steps, then the markdown answer and any section buttons. The page itself
- * is webview/answer.{css,js}; this class holds the state and sends it as one "update" message.
+ * A study session's page: a notebook of cells (docs/adr/0001-notebook-answers.md). Each cell is a question of a
+ * given type and its output, drawn from typed blocks. Below the cells is the input box: pick a type, see its
+ * proposals, ask. Cells can be run again, moved and deleted. The page itself is webview/answer.{css,js}; this class
+ * holds the state and sends it as one "update" message.
  */
 export class AnswerPanel {
   private readonly panel: vscode.WebviewPanel;
-  private steps: string[] = [];
-  private markdown = "";
-  private actions: PanelAction[] = [];
-  /** The Playgrounds and Plotters drawn as sections of this answer. They keep working while other sections run. */
+  private cells: Cell[] = [];
+  /** What each cell's AI did ("Reading sorting.h"): the page shows them while the cell runs. */
+  private steps = new Map<string, string[]>();
+  /** Page blocks per cell, rendered once per change of the cell. */
+  private rendered = new Map<string, { output: TypedBlock[]; blocks: Block[] }>();
+  private proposals: Record<string, string[]> = {};
+  /** The Playgrounds and Plotters in this notebook's cells. They keep working while other cells run. */
   private readonly tools: ToolHost;
-  /** Tokens per run in this panel: the first answer, then each section. */
+  /** Tokens per run: one row per cell run. */
   private usage: UsageEntry[] = [];
   private status: PanelStatus = "running";
   private statusText = "Starting…";
@@ -72,30 +80,30 @@ export class AnswerPanel {
   private diagrams = 0;
   private pending: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
-  /** Waiting for the page to report the answer as drawn (for Export). */
+  /** Waiting for the page to report the notebook as drawn (for Export). */
   private collecting: ((r: RenderedAnswer) => void)[] = [];
 
-  /** Set by whoever runs the AI into this panel: the Stop button, and the buttons under the answer. */
+  /** Set by whoever runs the AI into this panel: the Stop button. */
   onStop: () => void = () => {};
-  onAction: (id: string) => void | Promise<void> = () => {};
-  /** A question typed into a section's prompt box: `section` is its number among the answer's sections. */
-  onAsk: (section: number, question: string, makeLive: boolean) => void | Promise<void> = () => {};
+  /** A cell to run, from the input box or a cell's Run again (set for every panel, notebook/commands.ts). */
+  onRun: (req: RunRequest) => void | Promise<void> = () => {};
 
-  /** The AI that wrote the answer, e.g. "Claude Code" (shown in exports). */
+  /** The AI that wrote the answers, e.g. "Claude Code" (shown in exports). */
   aiName = "AI";
 
-  /** This panel's saved study session (sessions/): its id, what made it, and the code an explanation is about. */
+  /** This panel's saved study session (sessions/): its id, what made it, and the code it's about. */
   readonly sessionId: string;
   kind = "answer";
   created = new Date().toISOString();
+  /** The code the notebook is about: every cell works on it. */
   code: CodeSelection | undefined;
   reviewId: string | undefined;
 
   constructor(
-    extensionUri: vscode.Uri,
+    private readonly extensionUri: vscode.Uri,
     private readonly title: string,
     private readonly onOpen: (target: string) => void,
-    /** Reopening a saved session keeps its id, so further sections update the same file. */
+    /** Reopening a saved session keeps its id, so further cells update the same file. */
     sessionId = `s-${randomBytes(6).toString("hex")}`,
   ) {
     this.sessionId = sessionId;
@@ -122,66 +130,84 @@ export class AnswerPanel {
     });
   }
 
-  /** What the panel shows (used by the integration tests). */
-  snapshot() {
-    const { status, statusText, markdown, diagrams } = this;
-    const usage = usageView(this.usage);
-    const blocks = renderBlocks(markdown).map((b) => b.kind);
-    return { status, statusText, markdown, diagrams, steps: [...this.steps], actions: this.actions.map((a) => a.id), tools: (this.tools.saved ?? []).map((t) => t.label), usage, blocks };
-  }
+  // ---- Cells ----
 
-  addStep(text: string) {
-    this.steps.push(text);
+  /** Adds a running cell at the end; returns it. */
+  addCell(type: string, question: string): Cell {
+    const cell = newCell(type, question);
+    this.cells = [...this.cells, cell];
     this.schedule();
+    return cell;
   }
 
-  setMarkdown(markdown: string) {
-    this.markdown = markdown;
-    this.schedule();
+  cell(id: string): Cell | undefined {
+    return this.cells.find((c) => c.id === id);
   }
 
-  /** Adds a section below what's already shown. */
-  appendMarkdown(markdown: string) {
-    this.markdown = this.markdown ? `${this.markdown.trimEnd()}\n\n${markdown}` : markdown;
+  cellStep(id: string, text: string) {
+    this.steps.set(id, [...(this.steps.get(id) ?? []), text]);
     this.schedule();
   }
 
   /** Records the tokens one run used; the header and the Usage table show them. */
-  addUsage(title: string, usage: AiUsage) {
-    this.usage.push({ title, usage });
+  cellUsage(id: string, usage: AiUsage) {
+    const cell = this.cell(id);
+    if (cell) cell.usage = usage;
+    const n = this.cells.findIndex((c) => c.id === id) + 1;
+    this.usage.push({ title: `In [${n}] ${cell ? cellType(cell.type).label : ""}: ${cell?.question.slice(0, 50) ?? ""}`, usage });
     this.schedule();
   }
 
-  /** Adds `markdown` at the end of section `index` (see sections.ts), e.g. the answer to that section's prompt. */
-  insertInSection(index: number, markdown: string) {
-    this.markdown = insertIntoSection(this.markdown, index, markdown);
+  /** A cell's answer (or the reason there isn't one, as text). */
+  setCellOutput(id: string, output: TypedBlock[], status: CellStatus = "done") {
+    const cell = this.cell(id);
+    if (!cell) return;
+    cell.output = output;
+    cell.status = status;
     this.schedule();
   }
 
-  /**
-   * Section `index`: its heading, what it says, and the kind of tool it's for: from its live tool, or, for a
-   * Playground or Plot section saved as text only (before tools were live), from its heading.
-   */
-  section(index: number): { heading: string; text: string; toolKind?: string; live: boolean } | undefined {
-    const s = sectionsOf(this.markdown)[index];
-    if (!s) return undefined;
-    const text = sectionText(this.markdown, s);
-    const marker = /^<!-- codestudy-tool (\d+) -->$/m.exec(text);
-    const live = marker ? this.tools.kindOf(Number(marker[1])) : undefined;
-    return { heading: s.heading, text, toolKind: live ?? toolKindOfHeading(s.heading), live: !!live };
-  }
-
-  /** Clicks a section's prompt, or its Make it live button, as the user would (used by the integration tests). */
-  ask(section: number, question: string, makeLive = false) {
-    return this.onAsk(section, question, makeLive);
-  }
-
-  /** Adds a live tool, at the end of section `section` if given, else at the end of the answer. */
-  addTool(tool: ToolLink, section?: number) {
+  /** A cell's live Playground or Plotter, after its `intro` (a line on what it does). */
+  setCellTool(id: string, tool: ToolLink, intro: TypedBlock[]) {
     const marker = this.tools.add(tool);
-    if (section === undefined) this.appendMarkdown(marker);
-    else this.insertInSection(section, marker);
+    const index = Number(/(\d+)/.exec(marker)?.[1] ?? 0);
+    this.setCellOutput(id, [...intro, { type: "tool", index }]);
   }
+
+  deleteCell(id: string) {
+    this.cells = this.cells.filter((c) => c.id !== id);
+    this.rendered.delete(id);
+    this.schedule();
+  }
+
+  /** The cells so far summarised, for the next cell's prompt. */
+  history(): string {
+    return history(this.cells);
+  }
+
+  /** Pins the code the notebook is about (the code an answer named, when nothing was pinned). */
+  pin(code: CodeSelection) {
+    this.code = code;
+    this.schedule();
+  }
+
+  /** Each answer refreshes the proposed next questions per cell type. */
+  setProposals(proposals: Record<string, string[]>) {
+    this.proposals = { ...this.proposals, ...proposals };
+    this.schedule();
+  }
+
+  /** Runs a cell as if typed into the input box (used by the integration tests too). */
+  run(req: RunRequest) {
+    return this.onRun(req);
+  }
+
+  /** The cell numbered `n` (1-based), for the integration tests. */
+  cellAt(n: number): Cell | undefined {
+    return this.cells[n - 1];
+  }
+
+  // ---- Tools ----
 
   /** What the latest tool of `kind` last reported (used by the integration tests). */
   toolState(kind: string) {
@@ -199,10 +225,7 @@ export class AnswerPanel {
     if (tool) void this.panel.webview.postMessage({ type: "toolCall", index: tool.index, call, args });
   }
 
-  setActions(actions: PanelAction[]) {
-    this.actions = actions;
-    this.schedule();
-  }
+  // ---- Panel ----
 
   setStatus(status: PanelStatus, text: string) {
     this.status = status;
@@ -210,18 +233,54 @@ export class AnswerPanel {
     this.schedule();
   }
 
-  /** Brings the answer forward, unless it's already showing (then nothing moves). */
+  get running(): boolean {
+    return this.status === "running";
+  }
+
+  /** Brings the panel forward, unless it's already showing (then nothing moves). */
   reveal() {
     if (!this.panel.visible) this.panel.reveal(undefined, true);
   }
 
+  /** What the panel shows (used by the integration tests). */
+  snapshot() {
+    const cells = this.cells.map((c, i) => ({
+      n: i + 1,
+      id: c.id,
+      type: c.type,
+      question: c.question,
+      status: c.status,
+      blocks: c.output.map((b) => b.type),
+      output: c.output,
+      steps: this.steps.get(c.id) ?? [],
+    }));
+    return {
+      status: this.status,
+      statusText: this.statusText,
+      cells,
+      proposals: this.proposals,
+      pinned: this.code ? `${this.code.path}:${this.code.startLine}-${this.code.endLine}` : undefined,
+      markdown: this.markdown(),
+      diagrams: this.diagrams,
+      usage: usageView(this.usage),
+      tools: (this.tools.saved ?? []).map((t) => t.label),
+    };
+  }
+
   /** Export… without the dialogs: writes `format` into `folder` (used by the integration tests). */
   async exportTo(format: ExportFormat, folder: vscode.Uri): Promise<string[]> {
-    const files = await writeExport(format, folder, this.session(), await this.collect());
+    const files = await writeExport(format, folder, this.exported(), await this.collect());
     return files.map((f) => f.fsPath);
   }
 
-  /** The panel as a saved study session. The remaining section buttons are whatever buttons it shows now. */
+  // ---- Sessions ----
+
+  /** The notebook written out (the session file's body and the Markdown export). */
+  private markdown(): string {
+    return notebookMarkdown(this.cells, (i) => this.tools.summary(i));
+  }
+
+  /** The panel as a saved study session: its cells in the metadata, and written out as its body. */
   toSession(): Session {
     return {
       meta: {
@@ -233,29 +292,44 @@ export class AnswerPanel {
         ai: this.aiName,
         code: this.code,
         reviewId: this.reviewId,
-        remaining: this.actions.map((a) => a.id),
+        notebook: { version: 2, cells: this.cells.filter((c) => c.status !== "running"), proposals: this.proposals },
         tools: this.tools.saved,
         usage: this.usage,
       },
-      markdown: this.markdown,
+      markdown: this.markdown(),
     };
   }
 
-  /** Shows a saved session again: its answer and token usage (buttons are offered by whoever restores it). */
+  /** Shows a saved session again; one saved before notebooks opens with a cell per section. */
   restore({ meta, markdown }: Session) {
     Object.assign(this, { kind: meta.kind, created: meta.created, code: meta.code, reviewId: meta.reviewId, aiName: meta.ai });
-    this.markdown = markdown;
     this.usage = [...meta.usage];
     this.tools.restore(meta.tools);
+    if (meta.notebook?.version === 2) {
+      this.cells = meta.notebook.cells;
+      this.proposals = meta.notebook.proposals ?? {};
+    } else {
+      this.cells = fromLegacy(markdown, meta.title.replace(/^[^:]+:\s*/, ""), meta.kind);
+    }
     this.setStatus("done", `Saved study session · ${meta.updated.slice(0, 10)}`);
   }
 
-  private session(): SessionExport {
+  private exported(): SessionExport {
     const { rows, total } = usageView(this.usage);
-    return { title: this.title, ai: this.aiName, date: new Date(), markdown: this.tools.expand(this.markdown), usage: { rows, total } };
+    return { title: this.title, ai: this.aiName, date: new Date(), markdown: this.markdown(), usage: { rows, total } };
   }
 
-  /** Asks the page for the answer as drawn (diagrams are SVG only there). */
+  /** The page's own stylesheets, for the exported web page. */
+  private async pageCss(): Promise<string> {
+    const files = ["webview/answer.css", "webview/notebook.css", "webview/tools/tools.css"];
+    const texts = await Promise.all(
+      files.map((f) => vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.extensionUri, f)).then((b) => Buffer.from(b).toString("utf8"), () => "")),
+    );
+    return texts.join("\n");
+  }
+
+  /** Asks the page for the notebook as drawn (diagrams are SVG only there). */
+
   private collect(): Promise<RenderedAnswer> {
     return new Promise((resolve) => {
       this.collecting.push(resolve);
@@ -270,11 +344,16 @@ export class AnswerPanel {
       case "stop":
         return this.onStop();
       case "export":
-        if (this.markdown) void exportSession(this.session(), () => this.collect());
+        if (this.cells.length) void exportSession(this.exported(), () => this.collect());
         return;
-      case "collected":
-        this.collecting.splice(0).forEach((resolve) => resolve({ html: m.html, svgs: m.svgs, dark: m.dark }));
+      case "collected": {
+        const waiting = this.collecting.splice(0);
+        void this.pageCss().then((css) => {
+          const look = { theme: m.theme ?? "", bodyClass: m.bodyClass ?? "", css };
+          waiting.forEach((resolve) => resolve({ html: m.html, svgs: m.svgs, dark: m.dark, look }));
+        });
         return;
+      }
       case "copy":
         void vscode.env.clipboard.writeText(m.text).then(() => vscode.window.setStatusBarMessage("CodeStudy: copied", 2000));
         return;
@@ -283,11 +362,11 @@ export class AnswerPanel {
         return;
       case "open":
         return this.onOpen(m.target);
-      case "action":
-        if (this.status !== "running") void this.onAction(m.id);
+      case "run":
+        if (!this.running && m.question.trim()) void this.onRun({ type: m.cellType, question: m.question.trim() });
         return;
-      case "ask":
-        if (this.status !== "running" && (m.question.trim() || m.makeLive)) void this.onAsk(m.section, m.question.trim(), !!m.makeLive);
+      case "deleteCell":
+        if (this.cell(m.id)?.status !== "running") this.deleteCell(m.id);
         return;
       case "toolState":
       case "toolStep":
@@ -309,22 +388,36 @@ export class AnswerPanel {
     this.pending = setTimeout(() => this.flush(), 100);
   }
 
+  /** A cell's page blocks, rendered again only when its output changed. */
+  private blocksOf(cell: Cell): Block[] {
+    const cached = this.rendered.get(cell.id);
+    if (cached?.output === cell.output) return cached.blocks;
+    const blocks = renderCell(cell.id, cell.output);
+    this.rendered.set(cell.id, { output: cell.output, blocks });
+    return blocks;
+  }
+
   private flush() {
     clearTimeout(this.pending);
     this.pending = undefined;
     if (this.disposed) return;
+    const code = this.code;
     void this.panel.webview.postMessage({
       type: "update",
       status: this.status,
       statusText: this.statusText,
-      steps: this.steps,
-      blocks: renderBlocks(this.markdown),
       accent: currentAccent(),
-      actions: this.actions,
-      tools: this.tools.view(),
       length: RESPONSE_LENGTHS.indexOf(currentLength()),
       lengthLabels: RESPONSE_LENGTHS.map(lengthLabel),
       usage: usageView(this.usage),
+      pinned: code ? { name: code.name ?? code.path.split("/").pop(), ref: `${code.path}:${code.startLine}-${code.endLine}`, open: `${code.path}:${code.startLine}` } : undefined,
+      cells: this.cells.map((c, i) => {
+        const t = cellType(c.type);
+        return { id: c.id, n: i + 1, type: c.type, label: t.label, icon: t.icon, question: c.question, status: c.status, steps: this.steps.get(c.id) ?? [], blocks: this.blocksOf(c) };
+      }),
+      types: CELL_TYPES.filter((t) => t.pick),
+      proposals: { ...defaultProposals(!!code), ...this.proposals },
+      tools: this.tools.view(),
     });
   }
 
@@ -342,19 +435,19 @@ export class AnswerPanel {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${asset("dist/katex/katex.min.css")}">
 <link rel="stylesheet" href="${asset("webview/answer.css")}">
+<link rel="stylesheet" href="${asset("webview/notebook.css")}">
 <link rel="stylesheet" href="${asset("webview/tools/tools.css")}">
 </head>
 <body>
 <header>
   <div class="brand">✦</div><div id="spin" class="spinner"></div><span id="status">Starting…</span>
-  <a href="#usageBox" id="usageBadge" title="Tokens used by this panel (input + output); click for the details"></a>
+  <a href="#usageBox" id="usageBadge" title="Tokens used by this notebook (input + output); click for the details"></a>
   <label class="length" title="How long the next answers are (also in Settings: CodeStudy › AI › Response Length)">
     Length <input id="length" type="range" min="0" step="1"><span id="lengthLabel"></span>
   </label>
-  <button id="export" title="Save this study session as Markdown, a web page or SVG diagrams" hidden>Export…</button>
+  <button id="export" title="Save this notebook as Markdown, a web page or SVG diagrams" hidden>Export…</button>
   <button id="stop">Stop</button>
 </header>
-<details id="stepsBox" open><summary id="stepsTitle">Steps</summary><ol id="steps"></ol></details>
 <details id="usageBox" hidden>
   <summary>Usage</summary>
   <table id="usage"><thead><tr><th>Run</th><th>Input tokens</th><th>From cache</th><th>Output tokens</th><th>≈ API cost</th></tr></thead><tbody></tbody></table>
@@ -362,8 +455,13 @@ export class AnswerPanel {
   much cheaper. The cost is what the run would cost at API prices. On a Claude subscription it counts toward your
   plan's limits instead of being billed.</p>
 </details>
-<main id="answer"></main>
-<div id="actions"></div>
+<div id="pinned" hidden></div>
+<main id="cells"></main>
+<form id="composer">
+  <div id="types"></div>
+  <div id="proposals"></div>
+  <div class="row"><textarea id="question" rows="2" placeholder="Ask about this code…"></textarea><button id="send" type="submit" title="Run (Enter; Shift+Enter for a new line)">Run</button></div>
+</form>
 <script nonce="${nonce}" src="${asset("dist/mermaid/mermaid.min.js")}"></script>
 ${BLOCK_SCRIPTS.map((s) => `<script nonce="${nonce}" src="${asset(s)}"></script>`).join("\n")}
 </body>

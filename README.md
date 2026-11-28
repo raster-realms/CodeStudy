@@ -5,7 +5,7 @@
 <p align="center">Code review and code understanding for VS Code, with AI on top.</p>
 
 <p align="center">
-Review commits and branches. Explain any method with math, pseudocode and UML. Step through worked examples like a debugger. Plot what the code does
+Review commits and branches. Study any method in a notebook of questions: chat, math, pseudocode, diagrams. Step through worked examples like a debugger. Plot what the code does
 </p>
 
 <p align="center">
@@ -18,11 +18,16 @@ While the world races toward more vibe coding and hands-off automation, CodeStud
 you grasp the code in front of you and review it the old-school way. Review it, study it in depth, and let AI be
 your assistant again, rather than an autopilot.
 
+It's a **thin layer over your own AI** (Claude Code, or a local model in LM Studio): CodeStudy asks the questions
+well and shows the answers well; the AI does the thinking. See [Who does what](#who-does-what).
+
 ---
 
 ## Contents
 
+- [Who does what](#who-does-what)
 - [Explain with Claude](#explain-with-claude)
+- [The notebook](#the-notebook)
 - [🧪 Examples \& Playground](#-examples--playground)
 - [📈 Plot](#-plot)
 - [💬 Ask anything](#-ask-anything)
@@ -33,7 +38,7 @@ your assistant again, rather than an autopilot.
 - [Why is this line like this?](#why-is-this-line-like-this)
 - [Blame](#blame)
 - [Ask about a review](#ask-about-a-review)
-- [The answer panel](#the-answer-panel)
+- [More in the notebook](#more-in-the-notebook)
 - [📚 Study sessions](#-study-sessions)
 - [AI: Claude Code or a local model](#ai-claude-code-or-a-local-model)
 - [Use it from your own Claude chat (MCP)](#use-it-from-your-own-claude-chat-mcp)
@@ -45,11 +50,23 @@ your assistant again, rather than an autopilot.
 
 ---
 
+## Who does what
+
+| Claude (or your local model)                                          | CodeStudy                                                                                          |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| reads your code, history and diffs, with read-only tools              | finds the method or class you mean, and writes a focused prompt for the kind of answer you picked  |
+| writes the answer's content: text, formulas, diagram source, findings | asks for the answer as typed blocks, checks them, and keeps any answer that isn't in that form as text |
+| writes review comments and summaries through CodeStudy's tools        | turns `file:line` references into links that open the right file, and drops ones that don't exist  |
+| writes a JavaScript copy of a method for Playgrounds and Plots        | renders everything (Markdown, KaTeX formulas, Mermaid diagrams), and runs those copies sealed off  |
+|                                                                       | stores reviews in git refs and study sessions as Markdown files                                    |
+
+CodeStudy has no server and no AI of its own. It runs your own Claude Code, or talks to LM Studio on your machine.
+
 ## Explain with Claude
 
 Right-click in any file, or in a review diff.
 
-<p align="center"><img src="docs/media/explain.png" alt="Explain with Claude: a one-paragraph explanation of binarySearch, then the Math section with a symbol table and formulas"></p>
+<p align="center"><img src="docs/media/explain.png" alt="A CodeStudy notebook about binarySearch: a Chat answer with points linked to the code, a Math cell with a formula and a symbol table, and the input box with cell types and proposed questions"></p>
 
 | Command                                      | Explains                                                                        |
 | -------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -57,33 +74,43 @@ Right-click in any file, or in a review diff.
 | 🔧 **Explain This Method** / 🏛 **This Class** | the whole method or class around the cursor                                     |
 | 📏 **Explain This Line**                      | just one line                                                                   |
 
-- The code being explained is **found and highlighted** for you, using the language's symbols, or matching braces
-  where there's no language support (e.g. C++ inside a review diff).
-- **A short 💬 Chat answer first**, a section with its own prompt for follow-up questions. Then you choose what to
-  add, each as a button:
+The code being explained is **found and highlighted** for you, using the language's symbols, or matching braces
+where there's no language support (e.g. C++ inside a review diff). It's **pinned** to the notebook that opens: every
+question you ask next is about that code.
 
-| Button                      | Adds                                                                                                             |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 📝 **Pseudocode**            | the logic in plain IF / FOR EACH / RETURN steps, keeping the code's own names                                    |
-| 🧮 **Math**                  | the algorithm step by step, with its formulas in LaTeX mapped to the code's variables, complexity and invariants |
-| 🧪 **Examples & Playground** | worked examples you can load, tweak and step through like a debugger (see below)                                 |
-| 📈 **Plot**                  | suggested plots of what the code computes (see below)                                                            |
-| 📍 **Where it's used**       | every call site as a clickable `file:line`, with why it's called there                                           |
-| 🧩 **UML diagram**           | a class diagram (for classes) or a sequence diagram (for methods), drawn with Mermaid                            |
+The first answer is a short **💬 Chat** cell: the gist in one line, then a few points, each linked to its line of
+code. From there you ask for what you want to see, as the next cell.
 
-You only wait for, and spend tokens on, what you ask for. A single line gets just a short explanation.
+## The notebook
 
-Each part of the answer is a **section you can fold away**, and each has its **own prompt** at the bottom to keep
-going in that direction: "why two?" in Math gives more math, "show the error path" in UML another diagram, "with
-negative numbers" in a Playground another Playground. The answer lands at the end of that section, not at the bottom
-of the panel, and everything above it, a running Playground included, stays as it was.
+Every AI answer opens as a notebook beside your code, like Mathematica's: **In [1]** your question, **Out [1]** the
+answer, then the next question below it.
+
+| Cell type         | Answers with                                                                     |
+| ----------------- | -------------------------------------------------------------------------------- |
+| 💬 **Chat**        | a one-line answer and a few points, each linked to the code                      |
+| 🧮 **Math**        | the formulas in LaTeX, with a table mapping every symbol to the code's variable  |
+| 📝 **Pseudocode**  | the logic in plain IF / FOR EACH / RETURN steps, keeping the code's own names    |
+| 🧩 **Diagram**     | a Mermaid diagram of how the classes interact (not a flowchart of the algorithm) |
+| 📍 **Where used**  | every call site as a link, with why it's called there                            |
+| 🧪 **Playground**  | worked examples you can load, tweak and step through like a debugger (see below) |
+| 📈 **Plot**        | suggested plots of what the code computes (see below)                            |
+
+- **Pick a type, then ask.** Click a type under the input box, or start your question with `/math`, `/diagram`…
+  Enter runs it.
+- **Proposals:** each answer suggests the next questions worth asking, per type ("How is the midpoint computed?" for
+  Math, "Who calls binarySearch?" for Where used). Click one to run it; Alt+click to edit it first.
+- **Claude can ask back.** When your question is ambiguous, the answer is a question with reply buttons; click one
+  to answer.
+- **Each cell builds on the ones before it,** so "and why two?" works. You only wait for, and spend tokens on, what
+  you ask for.
+- **Fold or delete** any cell from its top-right corner.
 
 ## 🧪 Examples & Playground
 
 <p align="center"><img src="docs/media/playground.png" alt="Examples and Playground for insertion sort: worked examples, the Items input, and stepping inside insertAt, with the current line and values shown in the editor"></p>
 
-Click 🧪 **Examples & Playground** under an explanation, or right-click a method → **Examples & Playground with
-Claude**.
+Ask a 🧪 **Playground** cell in a notebook, or right-click a method → **Examples & Playground with Claude**.
 
 - **Worked examples** as cards: typical, edge and failure cases, each with what it shows and the expected result.
   Click one to load it.
@@ -98,19 +125,16 @@ Claude**.
   what it simplified. Engine calls it can't copy become inputs with sensible defaults.
 - **Sealed off:** the copy runs in a worker with no access to VS Code, your files or the network, and is stopped if
   a run takes more than a second.
-- **Lives in the answer:** it's one of the answer's sections, folds away like the others, and stays live while you
-  add more sections below it. A saved study session brings it back working, without asking the AI again. The same
-  goes for the Plotter.
-- **Ask for more:** the prompt at the bottom of the section ("with negative numbers") builds another Playground in
-  the same section. Every section has such a prompt, for more of its kind of study.
-- **Older sessions:** a Playground saved before the controls were live shows **▶ Make it live**, which builds the
-  live one in its place.
+- **Lives in the notebook:** it's a cell, folds away like the others, and stays live while you ask more questions
+  below it. A saved study session brings it back working, without asking the AI again. The same goes for the Plotter.
+- **Ask for a particular one:** a Playground cell with your own request ("with negative numbers") builds a
+  Playground around it.
 
 ## 📈 Plot
 
 <p align="center"><img src="docs/media/plot.png" alt="Plot of a damped spring: suggested plots, position over time with a kept curve for comparison, and sliders for the other inputs"></p>
 
-Right-click a method → **Plot with Claude**, or 📈 **Plot** under an explanation. Claude **suggests what's worth
+Right-click a method → **Plot with Claude**, or ask a 📈 **Plot** cell in a notebook. Claude **suggests what's worth
 plotting**: "grip against slip angle, per surface", "force against load". Nothing is drawn until you pick a
 suggestion:
 
@@ -127,10 +151,9 @@ Start a study session from your own question: **💬 Ask Claude…** in the righ
 title bar, or the command palette. Type anything about the repository ("How does a saved car get loaded back?").
 Code you have selected goes with the question.
 
-Every question starts as a **💬 Chat** section: the answer, with its own prompt to carry the conversation on. Then
-expand it with the same buttons as an explanation (📝 Pseudocode, 🧮 Math, 🧪 Examples & Playground, 📈 Plot,
-📍 Where it's used, 🧩 UML), each adding a section of its own. They work on the code you selected, or, with nothing
-selected, on the method or class the answer is about. It's saved under 📚 Study sessions.
+It opens a notebook whose first cell is a **💬 Chat** answer. Carry on with any cell type: they work on the code you
+selected, or, with nothing selected, on the method or class the first answer was about (it's pinned for you). It's
+saved under 📚 Study sessions.
 
 ## Code reviews
 
@@ -195,7 +218,8 @@ Claude reads the review's diffs, the surrounding code and the history, then:
   file to review in depth.
 - **Review one file:** from a file in the sidebar or from its open diff.
 
-You watch each step live: "Reading diff of car.cs", "Commenting on car.cs:42"…
+You watch each step live: "Reading diff of car.cs", "Commenting on car.cs:42"… The summary opens as a notebook, so
+you can ask Claude about its findings next, and it can ask you back.
 
 ## Why is this line like this?
 
@@ -213,30 +237,26 @@ commit, if any. Blame follows code moved between files. One click to **Ask Claud
 Right-click a review → **Ask Claude about This Review** and ask anything: "Which of these changes could break save
 games?", "What did commit 3 do?"
 
-## The answer panel
+## More in the notebook
 
-Every AI answer opens in a panel beside your code:
-
-- **Live steps** while Claude works, and a **Stop** button.
-- **Foldable sections:** Math, Pseudocode, UML, a Playground, a Plot… each in its own box; click the title to fold it.
-- **A prompt in every section** to continue that kind of study, answered inside that section.
-- **Live tools inside the answer:** Playgrounds and Plotters are sections too, and keep running while you add more.
-- **Rich answers in blocks:** text, math (KaTeX), diagrams (Mermaid) and code. Hover a block for its tools:
-  diagrams ⤢ close-up, ⬇ save as SVG, ⧉ copy the source; formulas ⤢ close-up, ⧉ copy LaTeX; code ⧉ copy.
-- **Close-up view:** full screen, zoom with the mouse wheel, drag to pan.
-- **Clickable code references:** `file:line` opens the file at that line, even when the answer gives only the file
-  name or part of the path (if several files match, you pick one).
-- **Length slider:** Brief (a few sentences, the default), Short, Normal or Detailed, for every following answer.
-- **Σ Token usage:** tokens and equivalent API cost for each run and in total.
-- **Export:** save the whole session as **Markdown** (renders on GitHub), a **web page** with the diagrams drawn,
-  or **SVG** diagram files.
+- **Live steps** while the AI works, and a **Stop** button.
+- **Typed answers,** drawn by CodeStudy: one-line answers, points, steps, formulas with symbol tables, diagrams, code,
+  review findings by severity, tables and folded details.
+- **Code references as chips:** each opens the file at that line, even when the AI gave only the file name or part of
+  the path. References to files that don't exist are dropped.
+- **Block tools:** hover a diagram for ⤢ close-up, ⬇ save as SVG, ⧉ copy the source; a formula for ⤢ close-up,
+  ⧉ copy LaTeX; code for ⧉ copy. The close-up is full screen: zoom with the mouse wheel, drag to pan.
+- **Length slider:** Brief (the default), Short, Normal or Detailed, for every following answer.
+- **Σ Token usage:** tokens and equivalent API cost for each cell and in total.
+- **Export:** save the notebook as **Markdown** (renders on GitHub), a **web page** with the diagrams drawn, or
+  **SVG** diagram files.
 - **Your colours:** pick the accent colour (purple, blue, green, orange, pink, teal, or your theme's).
 
 ## 📚 Study sessions
 
-Every finished AI answer is saved as a readable Markdown file and listed under **📚 Study sessions** until you delete
-it. Click one to reopen it (answer, diagrams, token usage, working Playgrounds and Plotters, and the section buttons
-you hadn't used) without running the AI again. Rename it, or move it to the Trash. Sessions live in the repository (`.codestudy/sessions/`, to commit
+Every notebook is saved as a readable Markdown file and listed under **📚 Study sessions** until you delete it. Click
+one to reopen it (every cell, diagrams, token usage, working Playgrounds and Plotters) without running the AI again,
+and keep asking. Sessions saved by older versions open as notebooks too. Rename it, or move it to the Trash. Sessions live in the repository (`.codestudy/sessions/`, to commit
 and share, or to add to `.gitignore`) or in private VS Code storage, your choice.
 
 ## AI: Claude Code or a local model
@@ -276,7 +296,7 @@ Each review keeps its own edit history. No server, no account, no database.
 | **Response Length**           | Brief (default) / Short / Normal / Detailed; also the panel's slider     |
 | **Claude Path / Model**       | where the `claude` program is, and the model for CodeStudy's runs         |
 | **LM Studio URL / Model**     | where LM Studio's server runs, and which loaded model to use              |
-| **Accent Colour**             | the colour of the answer panel, Playground and Plotter                    |
+| **Accent Colour**             | the colour of the notebook, Playground and Plotter                        |
 | **Study sessions › Location** | in the repository, or private to you                                      |
 
 ## Privacy and safety

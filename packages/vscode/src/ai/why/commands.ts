@@ -12,7 +12,10 @@ export function whyCommands(runner: AiRunner): vscode.Disposable[] {
       const { editor, src } = active;
       const line = editor.selection.active.line + 1;
       const text = editor.document.lineAt(line - 1).text;
-      await runner.run(`Why: ${src.path}:${line}`, whyLinePrompt(src.path, line, text, src.revision), { kind: "why" });
+      await runner.run(`Why: ${src.path}:${line}`, whyLinePrompt(src.path, line, text, src.revision), {
+        kind: "why",
+        question: `Why is ${src.path}:${line} like this?`,
+      });
     }),
   ];
 }

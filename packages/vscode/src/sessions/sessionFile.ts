@@ -5,6 +5,7 @@
  */
 import type { CodeSelection } from "../ai/explain/prompts.js";
 import type { AiUsage } from "../ai/providers/provider.js";
+import type { StoredNotebook } from "../ai/notebook/cells.js";
 
 /**
  * A live tool in an answer (a Playground, a Plotter), drawn as one of its sections. Saved with the session, so a
@@ -37,6 +38,8 @@ export interface SessionMeta {
   reviewId?: string;
   /** Section buttons not used yet. */
   remaining?: string[];
+  /** The notebook's cells (docs/adr/0001-notebook-answers.md); missing in sessions saved before notebooks. */
+  notebook?: StoredNotebook;
   /** The Playgrounds and Plotters in this answer. */
   tools?: ToolLink[];
   usage: { title: string; usage: AiUsage }[];

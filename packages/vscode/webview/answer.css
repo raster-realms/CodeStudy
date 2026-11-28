@@ -57,60 +57,25 @@ button:hover { background: var(--vscode-button-secondaryHoverBackground); }
 #usage tr.total td { font-weight: 600; border-top: 1px solid var(--vscode-panel-border); }
 #usageBox .note { font-size: 0.85em; margin: 4px 0 0; max-width: 640px; }
 
-/* Steps */
-details { margin: 12px 0; color: var(--vscode-descriptionForeground); }
-details ol { margin: 6px 0; padding-left: 22px; font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
+/* Usage box */
+#usageBox { margin: 12px 0; color: var(--vscode-descriptionForeground); }
+#usageBox ol { margin: 6px 0; padding-left: 22px; font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
 
-/* The answer */
-#answer h1, #answer h2, #answer h3 { border-bottom: 1px solid var(--vscode-panel-border); padding-bottom: 4px; }
-#answer code {
+/* Answers */
+#cells h1, #cells h2, #cells h3 { border-bottom: 1px solid var(--vscode-panel-border); padding-bottom: 4px; }
+#cells code {
   font-family: var(--vscode-editor-font-family);
   background: var(--vscode-textCodeBlock-background); padding: 1px 4px; border-radius: 3px;
 }
-#answer pre { background: var(--vscode-textCodeBlock-background); padding: 10px 12px; overflow-x: auto; border-radius: 4px; }
-#answer pre code { background: none; padding: 0; }
-#answer table { border-collapse: collapse; }
-#answer td, #answer th { border: 1px solid var(--vscode-panel-border); padding: 4px 8px; }
+#cells pre { background: var(--vscode-textCodeBlock-background); padding: 10px 12px; overflow-x: auto; border-radius: 4px; }
+#cells pre code { background: none; padding: 0; }
+#cells table { border-collapse: collapse; }
+#cells td, #cells th { border: 1px solid var(--vscode-panel-border); padding: 4px 8px; }
 a { color: var(--vscode-textLink-foreground); }
 a.cite { text-decoration: none; }
 a.cite code { color: var(--vscode-textLink-foreground); }
 .katex-display { overflow-x: auto; overflow-y: hidden; }
 pre.mermaid { background: none; text-align: center; overflow-x: auto; }
-
-/* Sections: each heading of the answer starts a box that folds away (click its title). Folding one leaves its
-   Playground or Plotter running. */
-#answer details.answer-section {
-  margin: 14px 0; color: var(--vscode-foreground); border: 1px solid var(--vscode-panel-border); border-radius: 6px;
-  padding: 0 14px 4px;
-}
-#answer details.answer-section > summary {
-  cursor: pointer; padding: 9px 0; font-weight: 600; font-size: 1.15em; list-style: none; display: flex; gap: 8px;
-  align-items: center;
-}
-#answer details.answer-section > summary.level-1 { font-size: 1.35em; }
-#answer details.answer-section > summary::-webkit-details-marker { display: none; }
-#answer details.answer-section > summary::before {
-  content: "▸"; color: var(--cs-solid); transition: transform 0.12s; display: inline-block; width: 1em;
-}
-#answer details.answer-section[open] > summary::before { transform: rotate(90deg); }
-#answer details.answer-section[open] > summary { border-bottom: 1px solid var(--vscode-panel-border); margin-bottom: 4px; }
-#answer details.answer-section:has(.block-tool) { border-color: color-mix(in srgb, var(--cs-solid) 45%, var(--vscode-panel-border)); }
-#answer .tool details { color: var(--vscode-descriptionForeground); }
-
-/* Each section's prompt box: continue that kind of study; the answer lands at the end of the section */
-#answer form.ask { display: flex; gap: 6px; margin: 10px 0 8px; }
-#answer form.ask input {
-  flex: 1; min-width: 0; padding: 5px 9px; border-radius: 4px; font: inherit;
-  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
-}
-#answer form.ask input:focus { outline: 1px solid var(--cs-solid); border-color: var(--cs-solid); }
-#answer form.ask button {
-  padding: 4px 14px; border-radius: 4px; border: none; color: #fff; font-weight: 600; cursor: pointer;
-  background: linear-gradient(135deg, var(--cs-a), var(--cs-b));
-}
-#answer form.ask :disabled { opacity: 0.5; cursor: default; }
-#answer form.ask.asking::after { content: "Working on it…"; align-self: center; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
 
 /* Blocks (webview/blocks/): each has a toolbar that shows on hover */
 .block { position: relative; }
@@ -129,21 +94,8 @@ pre.mermaid { background: none; text-align: center; overflow-x: auto; }
 .block-code pre { padding-top: 22px !important; }
 .block-formula, .block-diagram { padding: 4px 0; }
 
-/* A Playground or Plot section saved as text only: the button that builds the live one */
-#answer .make-live {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0; padding: 10px 12px; border-radius: 6px;
-  background: color-mix(in srgb, var(--cs-solid) 12%, transparent); border: 1px solid color-mix(in srgb, var(--cs-solid) 45%, transparent);
-}
-#answer .make-live span { flex: 1; min-width: 200px; color: var(--vscode-descriptionForeground); }
-#answer .make-live button {
-  padding: 7px 16px; border-radius: 16px; border: none; color: #fff; font-weight: 600; cursor: pointer;
-  background: linear-gradient(135deg, var(--cs-a), var(--cs-b));
-}
-#answer .make-live button:disabled { opacity: 0.5; cursor: default; }
-#answer .make-live.asking::after { content: "Working on it…"; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
-
 /* Diagrams and display formulas open in the close-up view (webview/zoom.js) */
-#answer pre.mermaid[data-processed] svg, #answer .katex-display { cursor: zoom-in; }
+#cells pre.mermaid[data-processed] svg, #cells .katex-display { cursor: zoom-in; }
 #zoom {
   position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
   background: var(--vscode-editor-background);
@@ -159,14 +111,3 @@ pre.mermaid { background: none; text-align: center; overflow-x: auto; }
 .zoom-content { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .zoom-content svg { max-width: none !important; height: auto; }
 .zoom-content .katex-display { margin: 0; font-size: 1.6em; }
-
-/* Section buttons under the answer */
-#actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 8px; }
-#actions:empty { display: none; }
-#actions button.more {
-  padding: 7px 14px; border-radius: 16px; font-size: 0.95em; color: #fff; font-weight: 600;
-  background: linear-gradient(135deg, var(--cs-a), var(--cs-b)); box-shadow: 0 1px 6px color-mix(in srgb, var(--cs-a) 35%, transparent);
-  transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
-}
-#actions button.more:hover { transform: translateY(-1px); box-shadow: 0 3px 12px color-mix(in srgb, var(--cs-b) 45%, transparent); filter: brightness(1.08); }
-#actions button.more:disabled { opacity: 0.45; cursor: default; transform: none; box-shadow: none; }

@@ -5,7 +5,20 @@ import type MarkdownIt from "markdown-it";
  * An answer is a list of blocks. Each kind is drawn by its own module on the page (webview/blocks/<kind>.js), which
  * adds that kind's toolbar (close-up, save, copy…). To add a kind: recognise it here and add a page module.
  */
-export type BlockKind = "text" | "diagram" | "formula" | "code" | "tool";
+export type BlockKind =
+  | "text"
+  | "diagram"
+  | "formula"
+  | "code"
+  | "tool"
+  // Typed blocks of notebook cells (notebook/render.ts): drawn as given, with their own styles.
+  | "answer"
+  | "points"
+  | "flow"
+  | "findings"
+  | "table"
+  | "details"
+  | "question";
 
 export interface Block {
   /** Stable for the same content, so the page redraws only blocks that changed. */

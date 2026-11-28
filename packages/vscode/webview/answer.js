@@ -1,42 +1,100 @@
-// The answer panel's page script (src/ai/panel/answerPanel.ts). It only draws what the extension sends in "update"
-// messages and reports clicks back; all state lives in the extension.
+// The notebook page (src/ai/panel/answerPanel.ts): cells of questions and answers, like Mathematica's, and the input
+// box below them. It only draws what the extension sends in "update" messages and reports clicks back; all state
+// lives in the extension, except what's local to the page: which cells are folded, and the input.
 // @ts-check
 /* global acquireVsCodeApi, mermaid */
 
 const vscode = acquireVsCodeApi();
 const $ = (/** @type {string} */ id) => /** @type {any} */ (document.getElementById(id));
+const el = (/** @type {string} */ tag, props = {}) => Object.assign(document.createElement(tag), props);
 
 const dark = document.body.classList.contains("vscode-dark") || document.body.classList.contains("vscode-high-contrast");
 if (window.mermaid) mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default" });
 
-/** @type {string[]} */
-let lengthLabels = [];
-/** The live tools (Playgrounds, Plotters) in this answer, as the extension sent them. */
+/** @type {string[]} */ let lengthLabels = [];
+/** The live tools (Playgrounds, Plotters) in the cells, as the extension sent them. */
 /** @type {any[]} */ let tools = [];
+/** @type {{id: string, label: string, icon: string}[]} */ let types = [];
+/** @type {Record<string, string[]>} */ let proposals = {};
 let lastAccent = "";
+let running = false;
+/** The cell type picked in the input box. */
+let picked = "chat";
+let drawnOnce = false;
 
 /** What block toolbars can do: talk to the extension, and open the close-up view. */
 const blockApi = {
   post: (/** @type {object} */ message) => vscode.postMessage(message),
-  zoom: (/** @type {Element} */ el) => window.CodeStudyZoom?.open(el),
+  zoom: (/** @type {Element} */ e) => window.CodeStudyZoom?.open(e),
 };
 
-// ---- Clicks → extension ----
+// ---- Header ----
 
 $("stop").addEventListener("click", () => vscode.postMessage({ type: "stop" }));
 $("export").addEventListener("click", () => vscode.postMessage({ type: "export" }));
 $("length").addEventListener("input", () => ($("lengthLabel").textContent = lengthLabels[$("length").value] ?? ""));
 $("length").addEventListener("change", () => vscode.postMessage({ type: "length", length: Number($("length").value) }));
+
+// ---- Clicks anywhere: references, quick replies ----
+
 document.addEventListener("click", (e) => {
   const target = /** @type {HTMLElement} */ (e.target);
-  const cite = target.closest("a.cite");
+  const cite = /** @type {HTMLElement | null} */ (target.closest("a.cite"));
   if (cite) {
     e.preventDefault();
-    vscode.postMessage({ type: "open", target: /** @type {HTMLElement} */ (cite).dataset.open });
+    vscode.postMessage({ type: "open", target: cite.dataset.open });
+    return;
   }
-  const button = /** @type {HTMLButtonElement | null} */ (target.closest("button.more"));
-  if (button && !button.disabled) vscode.postMessage({ type: "action", id: button.dataset.id });
+  // The AI asked back: a quick reply runs as the next Chat cell.
+  const reply = /** @type {HTMLElement | null} */ (target.closest("button.reply"));
+  if (reply && !running) run("chat", reply.dataset.reply ?? "");
 });
+
+/** Asks the extension to run a new cell at the end of the notebook. */
+function run(/** @type {string} */ type, /** @type {string} */ question) {
+  if (!question.trim() || running) return;
+  vscode.postMessage({ type: "run", cellType: type, question: question.trim() });
+}
+
+// ---- The input box ----
+
+const question = /** @type {HTMLTextAreaElement} */ ($("question"));
+
+$("composer").addEventListener("submit", (/** @type {Event} */ e) => {
+  e.preventDefault();
+  // "/math How is the angle held?" picks the type in the text.
+  const m = /^\/(\w+)\s+([\s\S]*)$/.exec(question.value.trim());
+  const typed = m && types.find((t) => t.id === m[1] || t.label.toLowerCase().startsWith(m[1].toLowerCase()));
+  run(typed ? typed.id : picked, typed ? m[2] : question.value);
+  question.value = "";
+});
+question.addEventListener("keydown", (/** @type {KeyboardEvent} */ e) => {
+  if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), $("composer").requestSubmit());
+});
+
+function drawComposer() {
+  $("types").replaceChildren(
+    ...types.map((t) => {
+      const b = el("button", { type: "button", className: `type${t.id === picked ? " on" : ""}`, textContent: `${t.icon} ${t.label}` });
+      b.addEventListener("click", () => ((picked = t.id), drawComposer(), question.focus()));
+      return b;
+    }),
+  );
+  const label = types.find((t) => t.id === picked)?.label ?? "Chat";
+  $("proposals").replaceChildren(
+    ...(proposals[picked] ?? []).map((p) => {
+      const b = el("button", { type: "button", className: "proposal", textContent: p, title: "Run it (Alt+click to edit first)" });
+      b.addEventListener("click", (/** @type {MouseEvent} */ e) => {
+        if (e.altKey) return void ((question.value = p), question.focus());
+        run(picked, p);
+      });
+      return b;
+    }),
+  );
+  question.placeholder = picked === "chat" ? "Ask about this code…" : `Ask for ${label.toLowerCase()}…`;
+  for (const c of [$("send"), question]) c.disabled = running;
+  $("composer").classList.toggle("busy", running);
+}
 
 // ---- Extension → page ----
 
@@ -44,187 +102,148 @@ window.addEventListener("message", ({ data }) => {
   if (data.type === "collect") return collectForExport();
   if (data.type === "toolCall") return window.CodeStudyToolHost.call(data);
   if (data.type !== "update") return;
-  const running = data.status === "running";
+  running = data.status === "running";
   const accent = JSON.stringify(data.accent ?? {});
   for (const [k, v] of Object.entries(data.accent ?? {})) document.documentElement.style.setProperty(`--cs-${k}`, String(v));
   if (accent !== lastAccent && lastAccent) window.CodeStudyToolHost.refreshAll();
   lastAccent = accent;
-  $("export").hidden = running || !data.blocks.length;
 
   lengthLabels = data.lengthLabels;
   $("length").max = String(lengthLabels.length - 1);
   $("length").value = data.length;
   $("lengthLabel").textContent = lengthLabels[data.length];
-
   $("status").textContent = data.statusText;
   $("status").className = data.status === "error" ? "error" : "";
   $("spin").style.display = running ? "" : "none";
   $("stop").style.display = running ? "" : "none";
-
+  $("export").hidden = running || !data.cells.length;
   drawUsage(data.usage);
-
-  $("steps").replaceChildren(...data.steps.map((/** @type {string} */ s) => Object.assign(document.createElement("li"), { textContent: s })));
-  $("stepsTitle").textContent = `Steps (${data.steps.length})`;
-  if (!running && data.blocks.length) $("stepsBox").open = false;
+  drawPinned(data.pinned);
 
   tools = data.tools ?? [];
   window.CodeStudyToolHost.setTools(tools);
-  drawBlocks(data.blocks);
-  // One run at a time: the section prompts wait while the AI works, and the one that asked says so.
-  document.querySelectorAll("form.ask, .make-live").forEach((f) => {
-    f.querySelectorAll("input, button").forEach((el) => (/** @type {HTMLInputElement} */ (el).disabled = running));
-    if (!running) f.classList.remove("asking");
-  });
-  $("actions").replaceChildren(
-    ...data.actions.map((/** @type {{id: string, label: string}} */ a) => {
-      const b = Object.assign(document.createElement("button"), { className: "more", textContent: a.label, disabled: running });
-      b.dataset.id = a.id; // dataset can't be assigned as a whole
-      return b;
-    }),
-  );
+  types = data.types;
+  proposals = data.proposals ?? {};
+  drawCells(data.cells);
+  drawComposer();
 });
 
+function drawPinned(/** @type {{name: string, ref: string, open: string} | undefined} */ pinned) {
+  $("pinned").hidden = !pinned;
+  if (!pinned) return;
+  const link = el("a", { href: "#", className: "cite chip", textContent: pinned.ref, title: "Open it" });
+  link.dataset.open = pinned.open;
+  $("pinned").replaceChildren(el("span", { className: "pin", textContent: "📌 About" }), el("code", { textContent: pinned.name }), link);
+}
+
+// ---- Cells ----
+
 /**
- * Draws the answer's blocks through the block registry, grouped into sections: each `#`/`##` heading starts one,
- * drawn as a fold-away box with the heading as its title. A block or section whose key is unchanged keeps its
- * element (and whether it's folded), so a diagram isn't redrawn and a Playground keeps running when a section is
- * added below it.
+ * Draws the cells. A cell, and each block in it, keeps its element while its key is the same, so a cell's diagram
+ * isn't redrawn, a Playground keeps running, and folding stays as it was when other cells change.
  */
-function drawBlocks(/** @type {any[]} */ blocks) {
-  const answer = $("answer");
+function drawCells(/** @type {any[]} */ cells) {
+  const box = $("cells");
   /** @type {Map<string, HTMLElement>} */
-  const existing = new Map([...answer.querySelectorAll("[data-key]")].map((el) => [/** @type {HTMLElement} */ (el).dataset.key ?? "", /** @type {HTMLElement} */ (el)]));
-  /** The first element this draw adds (a new section, or a follow-up inside one): scrolled into view below. */
+  const existing = new Map([...box.children].map((c) => [/** @type {HTMLElement} */ (c).dataset.cell ?? "", /** @type {HTMLElement} */ (c)]));
   /** @type {HTMLElement | undefined} */ let added;
-  const firstDraw = existing.size === 0;
-  const blockEl = (/** @type {any} */ b) => {
-    const known = existing.get(b.key);
-    if (known) return known;
-    const el = window.CodeStudyBlocks.create(b, blockApi);
-    added ??= el;
-    return el;
-  };
-  /** @type {HTMLElement[]} */ const top = [];
-  /** @type {HTMLElement | undefined} */ let section;
-  /** @type {HTMLElement[]} */ let inSection = [];
-  const close = () => {
-    if (section) {
-      const { askForm: form, liveBanner: banner } = /** @type {any} */ (section);
-      const title = section.querySelector("summary")?.textContent?.trim() ?? "";
-      const hasTool = inSection.some((el) => el.classList.contains("block-tool"));
-      // A Playground or Plot section saved as text only (before they were live) offers to build the live one.
-      const textOnly = !hasTool && /^(🧪\s*Examples & Playground|📈\s*Plot)/u.test(title);
-      form.querySelector("input").placeholder =
-        hasTool || textOnly ? "Ask for another one here, e.g. \"with negative numbers\"…" : `Ask more about ${title || "this"}…`;
-      sameChildren(section, [/** @type {HTMLElement} */ (section.firstElementChild), ...(textOnly ? [banner] : []), ...inSection, form]);
-    }
-    (section = undefined), (inSection = []);
-  };
-  for (const b of blocks) {
-    if (b.kind === "text" && /^<h[12][\s>]/.test(b.html)) {
-      close();
-      const known = existing.get(`section:${b.key}`);
-      section = known ?? newSection(b);
-      if (!known) added ??= section;
-      top.push(section);
-      // The heading is the section's title now, so the block shows only what follows it.
-      if (!existing.has(b.key)) {
-        const el = blockEl(b);
-        el.querySelector(".block-body > :first-child")?.remove();
-        existing.set(b.key, el);
-      }
-    }
-    (section ? inSection : top).push(blockEl(b));
-  }
-  close();
-  if (sameChildren(answer, top)) drawDiagrams();
-  // A section (or a follow-up) arriving under what you're reading scrolls into view; the first answer doesn't move.
-  if (added && !firstDraw) added.scrollIntoView({ behavior: "smooth", block: "start" });
+  const els = cells.map((c) => {
+    let cellEl = existing.get(c.id);
+    if (!cellEl) (cellEl = newCell(c.id)), (added ??= cellEl);
+    fillCell(cellEl, c);
+    return cellEl;
+  });
+  sameChildren(box, els);
+  drawDiagrams();
+  if (added && drawnOnce) added.scrollIntoView({ behavior: "smooth", block: "start" });
+  drawnOnce = true;
+}
+
+function newCell(/** @type {string} */ id) {
+  const cell = el("section", { className: "cell" });
+  cell.dataset.cell = id;
+  cell.innerHTML = `
+<div class="cell-in">
+  <span class="cell-n"></span><span class="cell-tag"></span><span class="cell-q"></span>
+  <span class="cell-tools">
+    <button type="button" data-act="fold" title="Fold the answer">▾</button>
+    <button type="button" data-act="delete" title="Delete this cell">✕</button>
+  </span>
+</div>
+<div class="cell-out"><span class="cell-on"></span><ol class="cell-steps"></ol><div class="cell-blocks"></div></div>`;
+  cell.querySelector(".cell-tools")?.addEventListener("click", (e) => {
+    const act = /** @type {HTMLElement} */ (e.target).closest("button")?.dataset.act;
+    if (act) cellAction(cell, act);
+  });
+  return cell;
+}
+
+function cellAction(/** @type {HTMLElement} */ cell, /** @type {string} */ act) {
+  if (act === "fold") return void cell.classList.toggle("folded");
+  if (act === "delete" && !running) vscode.postMessage({ type: "deleteCell", id: cell.dataset.cell ?? "" });
+}
+
+/** Puts a cell's data into its element: the input line, and the steps while it runs or its answer's blocks. */
+function fillCell(/** @type {HTMLElement} */ cell, /** @type {any} */ c) {
+  /** @type {any} */ (cell).data = c;
+  const q = (/** @type {string} */ s) => /** @type {HTMLElement} */ (cell.querySelector(s));
+  q(".cell-n").textContent = `In [${c.n}]`;
+  q(".cell-tag").textContent = `${c.icon} ${c.label}`;
+  q(".cell-tag").dataset.type = c.type;
+  q(".cell-q").textContent = c.question;
+  q(".cell-on").textContent = `Out [${c.n}]`;
+  cell.classList.toggle("running", c.status === "running");
+  cell.classList.toggle("failed", c.status === "error");
+  cell.querySelectorAll(".cell-tools button").forEach((b) => {
+    const act = /** @type {HTMLElement} */ (b).dataset.act;
+    /** @type {HTMLButtonElement} */ (b).disabled = running && act !== "fold";
+  });
+  q(".cell-steps").replaceChildren(...(c.status === "running" ? c.steps : []).map((/** @type {string} */ s) => el("li", { textContent: s })));
+  drawBlocks(q(".cell-blocks"), c.blocks);
+}
+
+/** Draws a cell's blocks through the block registry, keeping the element of every block whose key is unchanged. */
+function drawBlocks(/** @type {HTMLElement} */ box, /** @type {any[]} */ blocks) {
+  /** @type {Map<string, Element>} */
+  const existing = new Map([...box.children].map((b) => [/** @type {HTMLElement} */ (b).dataset.key ?? "", b]));
+  sameChildren(box, blocks.map((b) => /** @type {HTMLElement} */ (existing.get(b.key) ?? window.CodeStudyBlocks.create(b, blockApi))));
 }
 
 /** Makes `parent`'s children exactly `children`, moving nothing if they already are. Returns whether it changed them. */
 function sameChildren(/** @type {HTMLElement} */ parent, /** @type {HTMLElement[]} */ children) {
-  if (children.length === parent.children.length && children.every((el, i) => el === parent.children[i])) return false;
+  if (children.length === parent.children.length && children.every((c, i) => c === parent.children[i])) return false;
   parent.replaceChildren(...children);
   return true;
 }
 
-/** A fold-away section titled by the heading of block `b`; the heading itself moves into the title. */
-function newSection(/** @type {any} */ b) {
-  const section = document.createElement("details");
-  section.className = "answer-section";
-  section.open = true;
-  section.dataset.key = `section:${b.key}`;
-  const title = document.createElement("summary");
-  const probe = document.createElement("div");
-  probe.innerHTML = b.html;
-  const heading = probe.firstElementChild;
-  title.innerHTML = heading?.innerHTML ?? "";
-  title.className = heading?.tagName === "H1" ? "level-1" : "level-2";
-  section.append(title);
-  /** @type {any} */ (section).askForm = askForm(section);
-  /** @type {any} */ (section).liveBanner = liveBanner(section);
-  return section;
-}
-
-/** The section's number among the answer's sections: how the extension finds it in the markdown. */
-const sectionIndex = (/** @type {HTMLElement} */ section) => [...$("answer").querySelectorAll(":scope > details.answer-section")].indexOf(section);
-
-/** For a Playground or Plot section saved as text only: a note and the button that builds the live one here. */
-function liveBanner(/** @type {HTMLElement} */ section) {
-  const banner = document.createElement("div");
-  banner.className = "make-live";
-  const note = Object.assign(document.createElement("span"), {
-    textContent: "Saved as text, before the controls were live: no examples to load, no stepping.",
-  });
-  const button = Object.assign(document.createElement("button"), { type: "button", textContent: "▶ Make it live", title: "Ask the AI for it again and add the live controls here" });
-  button.addEventListener("click", () => {
-    vscode.postMessage({ type: "ask", section: sectionIndex(section), question: "", makeLive: true });
-    banner.classList.add("asking");
-  });
-  banner.append(note, button);
-  return banner;
-}
+// ---- Export, usage, diagrams ----
 
 /**
- * A section's prompt box: continue this kind of study (more Math, another diagram, another Playground). The answer
- * is added at the end of this section. The section is identified by its place among the answer's sections.
- */
-function askForm(/** @type {HTMLElement} */ section) {
-  const form = document.createElement("form");
-  form.className = "ask";
-  const input = Object.assign(document.createElement("input"), { type: "text", maxLength: 500 });
-  const button = Object.assign(document.createElement("button"), { type: "submit", textContent: "Ask", title: "Answer it in this section" });
-  form.append(input, button);
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const question = input.value.trim();
-    if (!question) return;
-    const index = sectionIndex(section);
-    vscode.postMessage({ type: "ask", section: index, question });
-    input.value = "";
-    form.classList.add("asking");
-  });
-  return form;
-}
-
-/**
- * For Export: the answer as drawn (diagrams are SVG only here), every section unfolded, without toolbars, each live
- * tool replaced by its written summary, each diagram on its own, and the theme.
+ * For Export: the notebook as drawn (diagrams are SVG only here), every cell unfolded, without buttons, each live tool
+ * replaced by its written summary, each diagram on its own, and the theme.
  */
 function collectForExport() {
-  const answer = /** @type {HTMLElement} */ ($("answer").cloneNode(true));
-  answer.querySelectorAll(".block-tools, .block-lang, form.ask, .make-live").forEach((el) => el.remove());
-  answer.querySelectorAll("details").forEach((d) => d.setAttribute("open", ""));
-  answer.querySelectorAll(".block-tool").forEach((el) => {
-    const index = Number(/** @type {HTMLElement} */ (el).querySelector(".block-body")?.dataset.index ?? -1);
-    el.innerHTML = tools[index]?.summaryHtml ?? "";
+  const cells = /** @type {HTMLElement} */ ($("cells").cloneNode(true));
+  cells.querySelectorAll(".block-tools, .block-lang, .cell-tools, .cell-steps, button.reply").forEach((e) => e.remove());
+  cells.querySelectorAll(".folded").forEach((e) => e.classList.remove("folded"));
+  cells.querySelectorAll("details").forEach((d) => d.setAttribute("open", ""));
+  // Live tools become their written summary; a Plotter keeps its chart as drawn, as an image (a copy's canvas is blank).
+  const liveTools = [...$("cells").querySelectorAll(".block-tool")];
+  cells.querySelectorAll(".block-tool").forEach((e, i) => {
+    const index = Number(/** @type {HTMLElement} */ (e).querySelector(".block-body")?.dataset.index ?? -1);
+    e.innerHTML = tools[index]?.summaryHtml ?? "";
+    const chart = /** @type {HTMLCanvasElement | null} */ (liveTools[i]?.querySelector("canvas.chart"));
+    if (chart && !chart.closest("[hidden]") && chart.offsetWidth) {
+      e.append(el("img", { className: "chart-image", src: chart.toDataURL("image/png"), alt: "The plot as drawn" }));
+    }
   });
-  const svgs = [...answer.querySelectorAll("pre.mermaid svg")].map((svg) => {
+  const svgs = [...cells.querySelectorAll("pre.mermaid svg")].map((svg) => {
     svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     return svg.outerHTML;
   });
-  vscode.postMessage({ type: "collected", html: answer.innerHTML, svgs, dark });
+  // The theme's colours and fonts (VS Code sets them as variables on <html>), so the page's own styles work outside it.
+  const theme = document.documentElement.getAttribute("style") ?? "";
+  vscode.postMessage({ type: "collected", html: cells.innerHTML, svgs, dark, theme, bodyClass: document.body.className });
 }
 
 /** The header badge and the Usage table: one row per run, plus a total when there's more than one. */
@@ -239,16 +258,19 @@ function drawUsage(/** @type {{badge: string, rows: any[], total?: any}} */ usag
   $("usage").tBodies[0].replaceChildren(...usage.rows.map((r) => tr(r)), ...(usage.total ? [tr(usage.total, "total")] : []));
 }
 
-const el = (/** @type {string} */ tag, props = {}) => Object.assign(document.createElement(tag), props);
-
-/** Draws diagrams not drawn yet, then reports how many diagrams exist (the integration tests check it). */
+/** Draws diagrams not drawn yet, then reports how many diagrams exist, whenever that changes (the tests check it). */
+let reportedDiagrams = -1;
 function drawDiagrams() {
+  const report = () => {
+    const n = document.querySelectorAll("pre.mermaid svg").length;
+    if (n !== reportedDiagrams) vscode.postMessage({ type: "rendered", diagrams: (reportedDiagrams = n) });
+  };
   const pending = [...document.querySelectorAll("pre.mermaid:not([data-processed])")];
-  if (!window.mermaid || !pending.length) return;
+  if (!window.mermaid || !pending.length) return report();
   mermaid
     .run({ nodes: pending })
     .catch((/** @type {unknown} */ e) => console.error("mermaid", e))
-    .finally(() => vscode.postMessage({ type: "rendered", diagrams: document.querySelectorAll("pre.mermaid svg").length }));
+    .finally(report);
 }
 
 vscode.postMessage({ type: "ready" });

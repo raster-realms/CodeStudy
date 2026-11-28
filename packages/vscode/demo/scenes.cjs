@@ -59,7 +59,7 @@ async function open(file, line) {
 const answer = () => run("codestudy._lastAnswer");
 
 async function explainScene() {
-  // Explain binary search, then Math and Pseudocode (UML is for how classes interact; binary search has none). Recorded live (time-lapsed later), so the steps show too.
+  // Explain binary search, then a Math cell (Diagram is for how classes interact; binary search has none). Recorded live (time-lapsed later), so the steps show too.
   await tidy();
   await open("search.ts", 5);
   await sleep(1500);
@@ -70,9 +70,7 @@ async function explainScene() {
     await widen();
     await explaining;
     await sleep(2500);
-    await run("codestudy._answerAction", "math");
-    await sleep(2500);
-    await run("codestudy._answerAction", "pseudo");
+    await run("codestudy._cellRun", "math", "How does the search halve the range each step?");
     await sleep(4000);
   });
   const explained = await answer();
@@ -199,9 +197,9 @@ async function shots() {
   await sleep(3000);
   await shot("review");
 
-  // Explain: the paragraph and the section buttons, Math below.
+  // Explain: the notebook, its Chat cell and Math cell, and the input box with proposals.
   await replay("explain", "search.ts", 5);
-  await sleep(1500);
+  await sleep(2500);
   await shot("explain");
 
   // Examples & Playground: stepping inside insertAt, shown in the editor.

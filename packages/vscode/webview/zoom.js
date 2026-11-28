@@ -61,7 +61,7 @@
   document.addEventListener("click", (e) => {
     const target = /** @type {HTMLElement} */ (e.target);
     if (overlay.contains(target)) return;
-    const zoomable = target.closest("#answer pre.mermaid[data-processed] svg, #answer .katex-display");
+    const zoomable = target.closest("#cells pre.mermaid[data-processed] svg, #cells .katex-display");
     if (zoomable) open(zoomable);
   });
 

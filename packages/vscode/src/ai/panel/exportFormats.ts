@@ -26,6 +26,9 @@ export function slug(title: string): string {
   );
 }
 
+/** CSS can't close the <style> it's in. */
+const noTags = (css: string) => css.replace(/</g, "\\3C ");
+
 const byline = (s: SessionExport) => `Exported from CodeStudy · ${s.date.toISOString().slice(0, 10)} · ${s.ai}`;
 
 function usageTable(usage: SessionExport["usage"]): string {
@@ -49,8 +52,18 @@ ${s.markdown.trim()}
 ${table ? `\n---\n\n<details><summary>Token usage</summary>\n\n${table}\n\n</details>\n` : ""}`;
 }
 
-/** A standalone web page. `renderedHtml` is the panel's answer as drawn: diagrams are inline SVG, math is KaTeX. */
-export function toHtml(s: SessionExport, renderedHtml: string, dark: boolean): string {
+/** The notebook's look, for the web page: the theme's CSS variables, the body's classes and the page's stylesheets. */
+export interface PageLook {
+  theme: string;
+  bodyClass: string;
+  css: string;
+}
+
+/**
+ * A standalone web page. `renderedHtml` is the notebook as drawn: diagrams are inline SVG, math is KaTeX. With `look`
+ * it carries the notebook's own styles and theme, so cells, chips and findings look as they did in VS Code.
+ */
+export function toHtml(s: SessionExport, renderedHtml: string, dark: boolean, look?: PageLook): string {
   const escape = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const [bg, fg, muted, code, border] = dark
     ? ["#1e1e1e", "#d4d4d4", "#9d9d9d", "#2a2a2a", "#3c3c3c"]
@@ -72,12 +85,19 @@ export function toHtml(s: SessionExport, renderedHtml: string, dark: boolean): s
   table { border-collapse: collapse; } td, th { border: 1px solid ${border}; padding: 4px 8px; }
   a.cite { color: inherit; text-decoration: none; }
   .katex-display { overflow-x: auto; }
-</style>
+  img.chart-image { max-width: 100%; display: block; margin: 8px 0; }
+</style>${look ? `
+<style>
+:root { ${noTags(look.theme)} }
+${noTags(look.css)}
+</style>` : ""}
 </head>
-<body>
+<body${look ? ` class="${escape(look.bodyClass)}"` : ""}>
 <h1>${escape(s.title)}</h1>
 <p class="byline">${escape(byline(s))}</p>
+<main id="cells">
 ${renderedHtml}
+</main>
 </body>
 </html>
 `;

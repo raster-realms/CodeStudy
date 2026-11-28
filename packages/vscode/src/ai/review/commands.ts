@@ -10,7 +10,13 @@ type ReviewNode = { review?: Review; file?: { path: string } };
 /** Review with Claude, Review This File with Claude, Ask Claude about This Review. */
 export function reviewCommands(runner: AiRunner): vscode.Disposable[] {
   const reviewFile = (review: Review, path: string) =>
-    runner.run(`${runner.aiName} review: ${path.split("/").pop()}`, reviewFilePrompt(review.id, path), { changesReviews: true, kind: "review", reviewId: review.id });
+    runner.run(`${runner.aiName} review: ${path.split("/").pop()}`, reviewFilePrompt(review.id, path), {
+      changesReviews: true,
+      kind: "review",
+      reviewId: review.id,
+      cellType: "review",
+      question: `Review ${path}`,
+    });
 
   return [
     vscode.commands.registerCommand("codestudy.claude.review", async (node?: ReviewNode) => {
@@ -22,7 +28,13 @@ export function reviewCommands(runner: AiRunner): vscode.Disposable[] {
         if (path === undefined) return;
         if (path) return void (await reviewFile(review, path));
       }
-      await runner.run(`${runner.aiName} review: ${review.title}`, reviewPrompt(review.id, files), { changesReviews: true, kind: "review", reviewId: review.id });
+      await runner.run(`${runner.aiName} review: ${review.title}`, reviewPrompt(review.id, files), {
+        changesReviews: true,
+        kind: "review",
+        reviewId: review.id,
+        cellType: "review",
+        question: `Review "${review.title}"`,
+      });
     }),
 
     // From a file row in the sidebar ({review, file}), the review diff's title bar (a Uri), or the active editor.
@@ -38,7 +50,7 @@ export function reviewCommands(runner: AiRunner): vscode.Disposable[] {
     vscode.commands.registerCommand("codestudy.claude.ask", async (node?: ReviewNode) => {
       const review = await pickReview(node);
       const question = review && (await vscode.window.showInputBox({ prompt: `Ask ${runner.aiName} about "${review.title}"` }));
-      if (review && question) await runner.run(`${runner.aiName}: ${question.slice(0, 40)}`, askPrompt(review.id, question), { kind: "ask", reviewId: review.id });
+      if (review && question) await runner.run(`${runner.aiName}: ${question.slice(0, 40)}`, askPrompt(review.id, question), { kind: "ask", reviewId: review.id, question });
     }),
   ];
 }

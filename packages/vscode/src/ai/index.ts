@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
 import type { SessionStore } from "../sessions/sessionStore.js";
 import { askCommands } from "./ask/commands.js";
-import { explainCommands, offerSections } from "./explain/commands.js";
-import { wireSectionPrompts } from "./followUp/commands.js";
+import { explainCommands } from "./explain/commands.js";
+import { wireNotebook } from "./notebook/commands.js";
 import { snapshotProvider } from "./playground/editorStepper.js";
 import { playgroundCommands } from "./playground/commands.js";
 import { plotCommands } from "./plot/commands.js";
@@ -19,7 +19,7 @@ const AI_COMMANDS = ["review", "reviewFile", "ask", "askAnything", "explain", "e
  */
 export function registerAiCommands(context: vscode.ExtensionContext, onReviewsChanged: () => void, sessions: SessionStore): void {
   const runner = new AiRunner(context.extensionUri, onReviewsChanged, sessions);
-  runner.onPanel = (panel) => wireSectionPrompts(runner, panel);
+  runner.onPanel = (panel) => wireNotebook(runner, panel);
   context.subscriptions.push(
     ...reviewCommands(runner),
     snapshotProvider(),
@@ -29,18 +29,11 @@ export function registerAiCommands(context: vscode.ExtensionContext, onReviewsCh
     ...playgroundCommands(runner),
     ...plotCommands(runner),
 
-    // Reopen a saved study session: its answer, usage and live tools as they were, and, for an explanation, the
-    // section buttons not used yet (those run the AI again when clicked).
+    // Reopen a saved study session: its notebook as it was (sessions saved before notebooks get a cell per section),
+    // with its live tools; new cells can be run in it.
     vscode.commands.registerCommand("codestudy.session.open", async (node?: { session?: { id: string } }) => {
       const session = node?.session && (await sessions.load(node.session.id));
-      if (!session) return;
-      const panel = runner.restore(session);
-      const { code, kind, remaining = [], tools = [] } = session.meta;
-      if (!code || code.scope === "line") return;
-      // A session without a live Playground or Plot (saved before they were live, or whose run failed) offers the
-      // button again, to build one.
-      const rebuild = ["playground", "plot"].filter((k) => (kind === "explain" || kind === k) && !remaining.includes(k) && !tools.some((t) => t.kind === k));
-      if (remaining.length || rebuild.length) offerSections(runner, panel, code, [...remaining, ...rebuild]);
+      if (session) runner.restore(session);
     }),
 
     // Provider-neutral twins ("Review with AI", …). Menus show these instead of the Claude-named commands when the
@@ -53,10 +46,12 @@ export function registerAiCommands(context: vscode.ExtensionContext, onReviewsCh
 
     // Hidden hooks for the integration tests: read the latest answer panel, and click one of its buttons.
     vscode.commands.registerCommand("codestudy._lastAnswer", () => runner.lastPanel?.snapshot()),
-    vscode.commands.registerCommand("codestudy._answerAction", (id: string) => runner.lastPanel?.onAction(id)),
-    vscode.commands.registerCommand("codestudy._answerAsk", (section: number, question: string, makeLive?: boolean) =>
-      runner.lastPanel?.ask(section, question, makeLive),
-    ),
+    // Run a new cell at the end of the latest notebook.
+    vscode.commands.registerCommand("codestudy._cellRun", (type: string, question: string) => runner.lastPanel?.run({ type, question })),
+    vscode.commands.registerCommand("codestudy._cellDelete", (n: number) => {
+      const cell = runner.lastPanel?.cellAt(n);
+      if (cell) runner.lastPanel?.deleteCell(cell.id);
+    }),
     vscode.commands.registerCommand("codestudy._exportAnswer", (format: "markdown" | "html" | "svg", folder: string) =>
       runner.lastPanel?.exportTo(format, vscode.Uri.file(folder)),
     ),

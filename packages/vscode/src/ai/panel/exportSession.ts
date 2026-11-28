@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { getRepo } from "../../repo.js";
-import { slug, toHtml, toMarkdown, type SessionExport } from "./exportFormats.js";
+import { slug, toHtml, toMarkdown, type PageLook, type SessionExport } from "./exportFormats.js";
 
 export type ExportFormat = "markdown" | "html" | "svg";
 
@@ -29,6 +29,8 @@ export interface RenderedAnswer {
   html: string;
   svgs: string[];
   dark: boolean;
+  /** The notebook's look: the theme's variables, the body's classes, and the page's stylesheets. */
+  look?: PageLook;
 }
 
 /** Writes the session in `format` into `folder`. Returns the files written. */
@@ -46,7 +48,7 @@ export async function writeExport(
   };
   await vscode.workspace.fs.createDirectory(folder);
   if (format === "markdown") return [await write(`${name}.md`, toMarkdown(session))];
-  if (format === "html") return [await write(`${name}.html`, toHtml(session, rendered.html, rendered.dark))];
+  if (format === "html") return [await write(`${name}.html`, toHtml(session, rendered.html, rendered.dark, rendered.look))];
   return Promise.all(rendered.svgs.map((svg, i) => write(`${name}-diagram-${i + 1}.svg`, svg)));
 }
 

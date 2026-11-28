@@ -2,7 +2,7 @@
   "name": "codestudy",
   "displayName": "CodeStudy",
   "description": "Stop vibing. Start understanding. Study and review code in VS Code: AI explanations with math and diagrams, debugger-style playgrounds you step through, and live plots.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "raster-realms",
   "license": "MIT",
   "icon": "media/logo.png",
@@ -364,7 +364,7 @@
     "viewsWelcome": [
       {
         "view": "codestudy.reviews",
-        "contents": "No reviews in this repository yet.\n[Review a Branch](command:codestudy.createFromRange)\n[Review a Commit](command:codestudy.createFromCommit)\n[Review This File's History](command:codestudy.createFromFileHistory)\nReviews are stored in git, so they can be shared with push and fetch."
+        "contents": "CodeStudy works in a git repository: open a folder that's in one. Its reviews and study sessions then show here, in Tracking, Reviews, Study sessions and Trash."
       }
     ],
     "menus": {

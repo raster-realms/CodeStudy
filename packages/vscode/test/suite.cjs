@@ -101,7 +101,9 @@ exports.run = async function run() {
   let answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.equal(answer.status, "done", `panel status: ${answer.statusText}\n${answer.markdown}`);
   assert.match(answer.markdown, /## What changed/);
-  assert.deepEqual(answer.steps, [
+  assert.equal(answer.cells.length, 1);
+  assert.equal(answer.cells[0].type, "review", "a Review cell");
+  assert.deepEqual(answer.cells[0].steps, [
     `Reading review ${reviewId}`,
     "Reading diff of car.ts",
     "Commenting on car.ts:1",
@@ -120,69 +122,90 @@ exports.run = async function run() {
   assert.match(log.prompt, new RegExp(`Review CodeStudy review ${reviewId}`));
   console.log("ok - Review with Claude");
 
-  // 7. "Explain with Claude" on a selection in a diff document sends the code and where it comes from.
+  // 7. "Explain with Claude" on a selection in a diff document opens a notebook about that code: its first cell is a
+  //    Chat cell answered in typed blocks. References are checked: shorthand gets its file, a missing file is dropped.
   const editor = await vscode.window.showTextDocument(doc);
   editor.selection = new vscode.Selection(0, 0, 2, 1);
   await vscode.commands.executeCommand("codestudy.claude.explain");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  const lastLog = () => JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
   assert.equal(answer.status, "done", answer.statusText);
-  assert.match(answer.markdown, /Linear interpolation/);
-  const explainLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  assert.equal(answer.pinned, "car.ts:1-3", "the notebook is about the selected code");
+  assert.deepEqual(answer.cells.map((c) => [c.type, c.blocks]), [["chat", ["answer", "points", "question"]]]);
+  const points = answer.cells[0].output[1].items;
+  assert.deepEqual(points.map((i) => i.ref), ["car.ts:2", "car.ts:3", undefined], "refs checked: shorthand filled in, missing file dropped");
+  assert.match(answer.markdown, /^## In \[1\] · 💬 Chat: What does this code do\?\n\n\*\*Linear interpolation/);
+  assert.ok(answer.proposals.math?.length && answer.proposals.plot?.length, "proposals for the next cells");
+  const explainLog = lastLog();
+  assert.match(explainLog.prompt, /This cell is: Chat\./);
   assert.match(explainLog.prompt, /`car\.ts:1-3`/);
   assert.match(explainLog.prompt, new RegExp(`at commit ${head.slice(0, 7)} \\(in review ${reviewId}\\)`));
   assert.match(explainLog.prompt, /return 2;/);
-  assert.match(explainLog.prompt, /ONE paragraph \(2 to 3 sentences/, "brief by default");
+  assert.match(explainLog.prompt, /at most 3 items in any list/, "brief by default");
   assert.match(explainLog.prompt, /Length: brief\./, "the brief length rule by default");
-  assert.deepEqual(answer.actions, ["pseudo", "math", "playground", "plot", "used", "uml"], "section buttons offered");
-  console.log("ok - Explain with Claude gives one paragraph and section buttons");
+  console.log("ok - Explain opens a notebook with a typed Chat cell");
 
-  // 7b. Section buttons add their section below the paragraph; the UML one draws a Mermaid diagram.
-  await vscode.commands.executeCommand("codestudy._answerAction", "pseudo");
-  assert.match(JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8")).prompt, /only a "## Pseudocode" section/);
-  await vscode.commands.executeCommand("codestudy._answerAction", "math");
+  // 7b. More cells of other types: Math gives formula blocks, Diagram a drawn Mermaid diagram. Each cell gets the
+  //     notebook so far as context. Usage is counted per cell.
+  await vscode.commands.executeCommand("codestudy._cellRun", "math", "How is speed doubled?");
+  assert.match(lastLog().prompt, /This cell is: Math\.[\s\S]*Earlier cells[\s\S]*In \[1\] Chat: What does this code do\?/);
+  await vscode.commands.executeCommand("codestudy._cellRun", "uml", "Which classes are involved?");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  assert.equal(answer.status, "done", answer.statusText);
-  assert.match(answer.markdown, /^## 💬 Chat\nLinear interpolation[\s\S]*## Math/, "the paragraph is the Chat section");
-  assert.deepEqual(answer.actions, ["playground", "plot", "used", "uml"], "used buttons go away");
-  // Token usage: three runs so far (explanation, Pseudocode, Math), 1,000 in / 100 out each in the stand-in.
-  assert.equal(answer.usage.badge, "Σ 3.3k tokens · $0.04");
-  // (A selection has no method name, so the first run is titled by its first line.)
-  assert.deepEqual(answer.usage.rows.map((r) => r.title), ["Explain: export function speed() {", "📝 Pseudocode", "🧮 Math"]);
-  assert.deepEqual(answer.usage.total, { title: "Total", input: "3k", cached: "90%", output: "300", cost: "$0.04" });
-  await vscode.commands.executeCommand("codestudy._answerAction", "uml");
-  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  assert.match(answer.markdown, /```mermaid/);
-  assert.match(JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8")).prompt, /sequenceDiagram/);
+  assert.deepEqual(answer.cells.map((c) => c.type), ["chat", "math", "uml"]);
+  assert.deepEqual(answer.cells[1].blocks, ["answer", "formula"]);
+  assert.deepEqual(answer.cells[2].blocks, ["answer", "diagram"]);
   await waitFor(async () => (await vscode.commands.executeCommand("codestudy._lastAnswer")).diagrams > 0, "the diagram to draw");
-  // The answer is made of blocks: the Math section's formula and the UML diagram are blocks of their own.
-  assert.ok(answer.blocks.includes("formula") && answer.blocks.includes("diagram"), `blocks: ${answer.blocks}`);
-  console.log("ok - Math and UML buttons, diagram drawn");
+  // Token usage: three runs, 1,000 in / 100 out each in the stand-in.
+  assert.equal(answer.usage.badge, "Σ 3.3k tokens · $0.04");
+  assert.deepEqual(answer.usage.rows.map((r) => r.title), ["In [1] Chat: What does this code do?", "In [2] Math: How is speed doubled?", "In [3] Diagram: Which classes are involved?"]);
+  console.log("ok - Math and Diagram cells, diagram drawn");
 
-  // 7a. Export the study session: Markdown keeps sources, HTML and SVG carry the drawn diagram.
+  // 7b1. More cell types, a cell deleted, and an answer that isn't JSON.
+  await vscode.commands.executeCommand("codestudy._cellRun", "pseudo", "As pseudocode");
+  await vscode.commands.executeCommand("codestudy._cellRun", "used", "Who calls speed?");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.deepEqual(answer.cells.map((c) => c.type), ["chat", "math", "uml", "pseudo", "used"], "added at the end");
+  assert.deepEqual(answer.cells[3].blocks, ["answer", "code"]);
+  await vscode.commands.executeCommand("codestudy._cellDelete", 2);
+  await vscode.commands.executeCommand("codestudy._cellDelete", 2);
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.deepEqual(answer.cells.map((c) => c.type), ["chat", "pseudo", "used"]);
+  // An answer that isn't the JSON asked for is kept as text.
+  await vscode.commands.executeCommand("codestudy._cellRun", "chat", "Answer in prose please");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.deepEqual(answer.cells.at(-1).blocks, ["text"]);
+  await vscode.commands.executeCommand("codestudy._cellDelete", 4);
+  console.log("ok - Pseudocode and Where used cells, cells deleted, prose kept");
+
+  // 7a. Export the notebook: Markdown keeps sources, HTML and SVG carry the drawn diagram.
+  await waitFor(async () => (await vscode.commands.executeCommand("codestudy._lastAnswer")).diagrams === 0, "the deleted diagram to be gone");
+  await vscode.commands.executeCommand("codestudy._cellRun", "uml", "Which classes are involved?");
+  await waitFor(async () => (await vscode.commands.executeCommand("codestudy._lastAnswer")).diagrams > 0, "the diagram to draw");
   const outDir = require("node:path").join(require("node:os").tmpdir(), `codestudy-export-${Date.now()}`);
   const exported = (format) => vscode.commands.executeCommand("codestudy._exportAnswer", format, outDir);
   const [mdFile] = await exported("markdown");
   const md = fs.readFileSync(mdFile, "utf8");
   assert.match(md, /^# Explain: export function speed\(\) \{\n\n_Exported from CodeStudy · \d{4}-\d\d-\d\d · Claude Code_/);
-  assert.match(md, /## Math[\s\S]*```mermaid/);
-  assert.match(md, /Token usage[\s\S]*\| 🧮 Math \|/);
+  assert.match(md, /## In \[2\] · 📝 Pseudocode: As pseudocode[\s\S]*```mermaid/);
+  assert.match(md, /Token usage[\s\S]*\| In \[1\] Chat/);
   const [htmlFile] = await exported("html");
-  assert.match(fs.readFileSync(htmlFile, "utf8"), /<svg[^>]*>/, "the web page has the diagram drawn");
+  const page = fs.readFileSync(htmlFile, "utf8");
+  assert.match(page, /<svg[^>]*>/, "the web page has the diagram drawn");
+  assert.match(page, /<main id="cells">[\s\S]*class="cell[ "]/, "the web page keeps the cells");
+  assert.match(page, /:root \{ [^}]*--vscode-/, "and the theme's colours");
+  assert.match(page, /\.cell-in/, "and the notebook's styles");
   const svgFiles = await exported("svg");
   assert.equal(svgFiles.length, 1);
   assert.match(fs.readFileSync(svgFiles[0], "utf8"), /^<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
   fs.rmSync(outDir, { recursive: true, force: true });
   console.log("ok - export as Markdown, web page and SVG");
 
-  // 7b2. Examples & Playground, live in the answer as a section of its own (not the JSON): the first example loads,
-  //      the port runs in its worker and records steps to step through. Moving a control recomputes; a hanging port
-  //      is stopped.
-  await vscode.commands.executeCommand("codestudy._answerAction", "playground");
+  // 7b2. A Playground cell: the live tool in the cell (not the JSON); the first example loads, the port runs in its
+  //      worker and records steps to step through in the editor. Moving a control recomputes; a hanging port stops.
+  await vscode.commands.executeCommand("codestudy._cellRun", "playground", "Examples & Playground");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  assert.match(answer.markdown, /## 🧪 Examples & Playground: Speed\n/);
-  assert.equal(answer.blocks.at(-1), "tool", "the Playground is drawn in the answer");
+  assert.deepEqual(answer.cells.at(-1).blocks, ["text", "tool"], "the Playground is drawn in its cell");
   assert.doesNotMatch(answer.markdown, /```json/, "the spec isn't shown as JSON");
-  assert.ok(!answer.actions.includes("playground"), "the button goes away once used");
   const playground = () => vscode.commands.executeCommand("codestudy._playground");
   const outputIs = (n) => waitFor(async () => (await playground())?.outputs?.doubled === n, `doubled = ${n}`);
   await outputIs(20); // the first example, "Slow"
@@ -222,10 +245,8 @@ exports.run = async function run() {
   await outputIs(60);
   console.log("ok - Examples & Playground: examples, stepping, live port, hang stopped");
 
-  // 7b3. Plot: the AI suggests plots; the Plotter draws the first (one curve per boost value) and switches to another.
-  await vscode.commands.executeCommand("codestudy._answerAction", "plot");
-  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  assert.match(answer.markdown, /## 📈 Plot: Speed curves\n2 suggested plot/);
+  // 7b3. A Plot cell: the AI suggests plots; nothing is drawn until one is picked; one curve per boost value.
+  await vscode.commands.executeCommand("codestudy._cellRun", "plot", "Plot");
   const plotState = () => vscode.commands.executeCommand("codestudy._plot");
   await waitFor(async () => (await plotState())?.suggestions?.length === 2, "the Plotter to start");
   assert.equal((await plotState()).points, 0, "nothing is drawn until a plot is picked");
@@ -240,15 +261,12 @@ exports.run = async function run() {
   assert.deepEqual(pl.series, ["Doubled", "Squared"]);
   console.log("ok - Plot: suggestions drawn and switched");
 
-  // 7b4. The tools are sections of the answer and stay live: another section afterwards doesn't redraw or reset the
-  //      Playground (the same one, still answering its controls), and exports show them in writing.
+  // 7b4. Live tools stay live: another cell afterwards doesn't redraw or reset the Playground, and exports show the
+  //      tools in writing. A Playground cell with a request of its own builds another one around it.
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.deepEqual(answer.tools, ["Speed", "Speed curves"]);
-  assert.equal(answer.blocks.filter((b) => b === "tool").length, 2);
   const mounted = (await playground()).mounted;
-  await vscode.commands.executeCommand("codestudy._answerAction", "used");
-  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  assert.equal(answer.status, "done");
+  await vscode.commands.executeCommand("codestudy._cellRun", "chat", "Anything else?");
   await vscode.commands.executeCommand("codestudy._playgroundSet", "speed", 7);
   await outputIs(14);
   assert.equal((await playground()).mounted, mounted, "the same Playground, not a redrawn one");
@@ -256,72 +274,58 @@ exports.run = async function run() {
   const [toolMd] = await vscode.commands.executeCommand("codestudy._exportAnswer", "markdown", toolDir);
   const exportedMd = fs.readFileSync(toolMd, "utf8");
   assert.match(exportedMd, /- \*\*Slow\*\* \(typical\): a gentle start → doubled = 20/, "the export lists the examples");
-  assert.doesNotMatch(exportedMd, /codestudy-tool/);
+  const [toolHtml] = await vscode.commands.executeCommand("codestudy._exportAnswer", "html", toolDir);
+  assert.match(fs.readFileSync(toolHtml, "utf8"), /<img class="chart-image" src="data:image\/png;base64,/, "the web page has the plot as drawn");
   fs.rmSync(toolDir, { recursive: true, force: true });
-  console.log("ok - tools stay live as sections of the answer");
-
-  // 7b5. Each section has a prompt: the answer goes at the end of that section, in its kind of study; in a Playground
-  //      section it builds another live Playground there. The tools around keep running.
-  const sectionsBefore = answer.markdown.match(/^## .*/gm);
-  const mathIndex = sectionsBefore.indexOf("## Math");
-  await vscode.commands.executeCommand("codestudy._answerAsk", mathIndex, "why two?");
+  await vscode.commands.executeCommand("codestudy._cellRun", "playground", "with negative speeds");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  assert.match(answer.markdown, /## Math\n[\s\S]*### why two\?\nMore about Math: \$\$w = 3\$\$\n\n## /, "answered at the end of the Math section");
-  assert.deepEqual(answer.markdown.match(/^## .*/gm), sectionsBefore, "no new sections");
-  const askLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
-  assert.match(askLog.prompt, /The section is "Math"[\s\S]*\$\$v = 2\$\$/, "the prompt quotes the section");
-  const pgIndex = sectionsBefore.findIndex((h) => h.startsWith("## 🧪"));
-  await vscode.commands.executeCommand("codestudy._answerAsk", pgIndex, "with negative speeds");
-  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  assert.deepEqual(answer.tools, ["Speed", "Speed curves", "Speed"], "a second Playground");
-  assert.match(answer.markdown, /### with negative speeds\n[^\n]*\n\n<!-- codestudy-tool 2 -->\n\n## 📈 Plot/, "inside the Playground section");
-  assert.equal((await vscode.commands.executeCommand("codestudy._plot")).plot, "Both outputs against speed", "the Plotter kept its plot");
-  console.log("ok - section prompts answer inside their section");
+  assert.deepEqual(answer.tools, ["Speed", "Speed curves", "Speed"], "another Playground");
+  assert.match(lastLog().prompt, /The user asks for this: with negative speeds/);
+  assert.equal((await plotState()).plot, "Both outputs against speed", "the Plotter kept its plot");
+  console.log("ok - live tools stay live; a Playground with a request of its own");
 
-  // 7b6. Ask Claude…: a study session that starts from your own question as a Chat section. With nothing selected,
-  //      the answer names the code it's about, and the section buttons are offered for that code.
+  // 7b6. Ask Claude…: a notebook from your own question. With nothing selected, the answer names the code it's
+  //      about, which becomes the notebook's: the next cell works on it.
   const plain = vscode.window.activeTextEditor;
   if (plain) plain.selection = new vscode.Selection(0, 0, 0, 0);
   await vscode.commands.executeCommand("codestudy.claude.askAnything", "How does speed work?");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.equal(answer.status, "done", answer.statusText);
-  assert.equal(answer.markdown, "## 💬 Chat\nShort answer to: How does speed work?", "a Chat section, without the FOCUS line");
-  assert.deepEqual(answer.actions, ["pseudo", "math", "playground", "plot", "used", "uml"], "the same buttons as an explanation");
-  const freeAskLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
-  assert.match(freeAskLog.prompt, /The user asks about the code in this repository: How does speed work\?/);
-  await vscode.commands.executeCommand("codestudy._answerAction", "pseudo");
-  const pseudoLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
-  assert.match(pseudoLog.prompt, /`car\.ts:1-3`/, "a section button works on the code the answer was about");
-  console.log("ok - Ask Claude… starts a study session from your own question");
+  assert.deepEqual(answer.cells.map((c) => [c.type, c.question]), [["chat", "How does speed work?"]]);
+  assert.match(lastLog().prompt, /"focus": the one function/, "asked which code it's about");
+  assert.equal(answer.pinned, "car.ts:1-3", "pinned the code the answer named");
+  await vscode.commands.executeCommand("codestudy._cellRun", "pseudo", "As pseudocode");
+  assert.match(lastLog().prompt, /`car\.ts:1-3`/, "the next cell works on that code");
+  console.log("ok - Ask Claude… opens a notebook and pins the code the answer names");
 
   // 7c. No selection: the method around the cursor is found (braces here, no language server), selected, explained.
   let ed = await vscode.window.showTextDocument(doc);
   ed.selection = new vscode.Selection(1, 4, 1, 4);
   await vscode.commands.executeCommand("codestudy.claude.explain");
-  let fakeLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  let fakeLog = lastLog();
   assert.match(fakeLog.prompt, /This method \(`speed`\), from `car\.ts:1-3`/);
   assert.equal(ed.selection.start.line, 0, "method highlighted from its header");
   assert.equal(ed.selection.end.line, 2, "to its closing brace");
   console.log("ok - Explain finds and highlights the method");
 
-  // 7d. One line: just a short explanation, no buttons.
+  // 7d. One line: a notebook about that line.
   ed = await vscode.window.showTextDocument(doc);
   ed.selection = new vscode.Selection(1, 2, 1, 9);
   await vscode.commands.executeCommand("codestudy.claude.explain");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
-  fakeLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
-  assert.match(fakeLog.prompt, /Explain what this line does/);
+  fakeLog = lastLog();
+  assert.match(fakeLog.prompt, /What does this line do/);
   assert.match(fakeLog.prompt, /`car\.ts:2`/);
-  assert.deepEqual(answer.actions, [], "no section buttons for a line");
-  console.log("ok - a single line gets only an explanation");
+  assert.equal(answer.cells.length, 1);
+  console.log("ok - a single line gets a notebook about that line");
 
   // 7d2. The response length setting reaches the prompt: Detailed asks for more.
   await vscode.workspace.getConfiguration("codestudy").update("ai.responseLength", "detailed", vscode.ConfigurationTarget.Global);
   ed = await vscode.window.showTextDocument(doc);
   ed.selection = new vscode.Selection(1, 4, 1, 4);
   await vscode.commands.executeCommand("codestudy.claude.explain");
-  fakeLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
-  assert.match(fakeLog.prompt, /ONE paragraph \(6 to 8 sentences/);
+  fakeLog = lastLog();
+  assert.match(fakeLog.prompt, /up to 8 items in any list/);
   assert.match(fakeLog.prompt, /Length: detailed\. Be thorough/);
   await vscode.workspace.getConfiguration("codestudy").update("ai.responseLength", undefined, vscode.ConfigurationTarget.Global);
   console.log("ok - response length setting");
@@ -361,8 +365,8 @@ exports.run = async function run() {
   await vscode.commands.executeCommand("codestudy.ai.explain");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.equal(answer.status, "done", `${answer.statusText}\n${answer.markdown}`);
-  assert.equal(answer.markdown, "## 💬 Chat\nLocal answer. Tools worked: true.");
-  assert.deepEqual(answer.steps, ["Reading car.ts", "Reading car.ts at HEAD"]);
+  assert.deepEqual(answer.cells[0].output, [{ type: "text", text: "Local answer. Tools worked: true." }], "not JSON: kept as text");
+  assert.deepEqual(answer.cells[0].steps, ["Reading car.ts", "Reading car.ts at HEAD"]);
   assert.equal(answer.usage.badge, "Σ 1.1k tokens", "tokens counted, no cost for a local model");
   await cfg.update("ai.provider", undefined, vscode.ConfigurationTarget.Global);
   console.log("ok - LM Studio: local model with CodeStudy's tools");
@@ -407,10 +411,10 @@ exports.run = async function run() {
   assert.deepEqual(await reviewRows(), ["file:car.ts"]);
   console.log("ok - mark files as reviewed");
 
-  // 7g2. Study sessions: every finished answer was saved as a Markdown file in .codestudy/sessions. Reopening one
-  //      shows the same answer and its remaining section buttons, without running the AI; sessions trash and restore.
+  // 7g2. Study sessions: every notebook was saved as a Markdown file in .codestudy/sessions. Reopening one shows the
+  //      same cells, without running the AI; its tools are live again; sessions trash and restore.
   const sessions = await vscode.commands.executeCommand("codestudy._sessions");
-  const explained = sessions.find((s) => s.kind === "explain" && s.code?.name === "speed");
+  const explained = sessions.find((s) => s.kind === "explain" && s.notebook?.cells.length === 1 && s.code?.name === "speed");
   assert.ok(explained, `an explanation was saved: ${sessions.map((s) => s.title)}`);
   const files = fs.readdirSync(require("node:path").join(repo, ".codestudy", "sessions"));
   assert.ok(files.length >= sessions.length && files.every((f) => f.endsWith(".md")), `files: ${files}`);
@@ -420,10 +424,11 @@ exports.run = async function run() {
   assert.equal(answer.status, "done");
   assert.match(answer.statusText, /^Saved study session/);
   assert.match(answer.markdown, /Linear interpolation/);
-  assert.deepEqual(answer.actions, explained.remaining, "the section buttons not used yet come back");
+  assert.deepEqual(answer.cells.map((c) => c.type), ["chat"], "the same cells");
+  assert.equal(answer.pinned, "car.ts:1-3");
   assert.equal(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"), before, "reopening didn't run the AI");
   // A session with tools has them live again, from the saved spec.
-  const withTools = sessions.find((s) => s.tools?.length);
+  const withTools = sessions.find((s) => s.tools?.length === 3);
   assert.ok(withTools, "the tools were saved with the session");
   await vscode.commands.executeCommand("codestudy.session.open", { kind: "session", session: withTools });
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
@@ -446,22 +451,22 @@ exports.run = async function run() {
   assert.equal(await count("sessions"), inSessions);
   console.log("ok - study sessions saved, reopened, trashed and restored");
 
-  // 7g3. A session saved before the tools were live has its Playground section as text only. Reopened, that section
-  //      offers "Make it live", which builds the live Playground inside it.
-  const oldMeta = { ...explained, id: "s-00000000old0", title: "Explain: old", remaining: [], tools: undefined, reviewId: undefined };
+  // 7g3. A session saved before notebooks opens with a cell per section; a new Playground cell in it is live.
+  const oldMeta = { ...explained, id: "s-00000000old0", title: "Explain: old", notebook: undefined, tools: undefined, reviewId: undefined };
   const oldText = "One paragraph.\n\n## 🧪 Examples & Playground\nOpened **Speed** beside this answer.\n\n- **Slow**: a gentle start\n\n## Math\n$$v = 2$$";
   const oldJson = JSON.stringify(oldMeta).replace(/--/g, "-\\u002d");
   fs.writeFileSync(require("node:path").join(repo, ".codestudy", "sessions", "2026-01-01-explain-old-0old0.md"), `<!-- codestudy-session ${oldJson} -->\n# Explain: old\n\n${oldText}\n`);
   await vscode.commands.executeCommand("codestudy._sessions"); // the store finds the new file
   await vscode.commands.executeCommand("codestudy.session.open", { kind: "session", session: { id: oldMeta.id } });
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.deepEqual(answer.cells.map((c) => c.type), ["chat", "playground", "math"], "a cell per section");
   assert.deepEqual(answer.tools, [], "saved as text only");
-  await vscode.commands.executeCommand("codestudy._answerAsk", 0, "", true);
+  await vscode.commands.executeCommand("codestudy._cellRun", "playground", "Examples & Playground");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.deepEqual(answer.tools, ["Speed"], "the live Playground is built");
-  assert.match(answer.markdown, /## 🧪 Examples & Playground\n[\s\S]*<!-- codestudy-tool 0 -->\n\n## Math/, "inside the old section");
+  assert.deepEqual(answer.cells.at(-1).blocks, ["text", "tool"], "in its cell");
   await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playground"))?.outputs?.doubled === 20, "the new Playground to run");
-  console.log("ok - an old text-only Playground section is made live");
+  console.log("ok - an older session opens as a notebook and takes new live cells");
 
   // 8. A missing Claude Code shows the install help instead of failing silently.
   await vscode.workspace

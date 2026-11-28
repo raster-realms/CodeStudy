@@ -55,6 +55,11 @@ export class ToolHost implements vscode.Disposable {
     }));
   }
 
+  /** Tool `index` in writing: what exports and the session file show in its place. */
+  summary(index: number): string {
+    return this.tools[index]?.summary ?? "";
+  }
+
   /** The answer with each tool's marker replaced by its written summary (for Markdown exports). */
   expand(markdown: string): string {
     return markdown.replace(/^<!-- codestudy-tool (\d+) -->$/gm, (marker, n: string) => this.tools[Number(n)]?.summary ?? "");
