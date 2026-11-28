@@ -68,10 +68,10 @@ async function main() {
       ],
       outputs: [{ name: "doubled", label: "Doubled" }],
       code:
-        // Steps: line 1 in speed(), line 2 inside a called helper (depth 1), line 3 back in speed().
-        "function run(input) {\n  if (input.hang) while (true) {}\n  const trace = [{ line: 1, fn: 'speed', depth: 0, note: 'enter speed()', vars: { speed: input.speed } }];\n" +
-        "  const doubled = input.speed * 2;\n  trace.push({ line: 2, fn: 'double', depth: 1, note: 'double it', vars: { doubled } });\n" +
-        "  trace.push({ line: 3, fn: 'speed', depth: 0, note: 'return it', vars: {} });\n  return { doubled, trace };\n}",
+        // Steps: lines 1, 2 and 3 of speed().
+        "function run(input) {\n  if (input.hang) while (true) {}\n  const trace = [{ line: 1, note: 'enter speed()', vars: { speed: input.speed } }];\n" +
+        "  const doubled = input.speed * 2;\n  trace.push({ line: 2, note: 'double it', vars: { doubled } });\n" +
+        "  trace.push({ line: 3, note: 'return it', vars: {} });\n  return { doubled, trace };\n}",
       examples: [
         { name: "Slow", kind: "typical", description: "a gentle start", values: { speed: 10 }, expected: "doubled = 20" },
         { name: "Fast", kind: "edge", description: "near the top", values: { speed: 90 }, expected: "doubled = 180" },

@@ -118,6 +118,7 @@ exports.run = async function run() {
   const log = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
   for (const flag of ["-p", "--strict-mcp-config", "--no-session-persistence"]) assert.ok(log.args.includes(flag), flag);
   assert.equal(log.args[log.args.indexOf("--allowedTools") + 1], "mcp__codestudy__*,Read,Grep,Glob");
+  assert.equal(log.args[log.args.indexOf("--tools") + 1], "Read,Grep,Glob", "only the allowed built-in tools are defined");
   assert.match(log.args[log.args.indexOf("--disallowedTools") + 1], /Bash/);
   assert.match(log.prompt, new RegExp(`Review CodeStudy review ${reviewId}`));
   console.log("ok - Review with Claude");
@@ -220,18 +221,16 @@ exports.run = async function run() {
   const editorStep = await vscode.commands.executeCommand("codestudy._playgroundEditorStep");
   assert.match(editorStep.editor ?? "", /\/car\.ts$/, `shown in car.ts: ${JSON.stringify(editorStep)}`);
   assert.ok(vscode.window.visibleTextEditors.some((e) => e.document.uri.path.endsWith("/car.ts")), "car.ts is visible");
-  // Debugger moves: step 2 is inside a call (depth 1). Over skips it, Out leaves it, To cursor runs to the cursor's line.
+  // Debugger moves: Restart, Step Over, Step Back, Continue, Run to Cursor, Stop.
   const move = async (go, index, why) => {
     await vscode.commands.executeCommand("codestudy._playgroundMove", go);
     await waitFor(async () => (await playground())?.step === index, `${why} (step ${index + 1})`);
   };
-  pg = await playground();
-  assert.deepEqual(pg.stack, ["double", "speed"], "the call stack, innermost first");
   await move("first", 0, "back to the start");
-  await move("over", 2, "Over skips the call");
-  await move("back", 1, "Back");
-  await move("out", 2, "Out returns to the caller");
-  await move("into", 2, "Into stops at the last step");
+  await move("over", 1, "Over goes to the next step");
+  await move("back", 0, "Back");
+  await move("last", 2, "Continue runs to the last step");
+  await move("over", 2, "Over stops at the last step");
   const carEditor = vscode.window.visibleTextEditors.find((e) => e.document.uri.path.endsWith("/car.ts"));
   carEditor.selection = new vscode.Selection(1, 0, 1, 0); // the cursor on line 2
   await move("cursor", 1, "To cursor runs to line 2");

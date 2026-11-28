@@ -341,9 +341,7 @@ examples. It appears in the notebook as a cell of its own, live:
   |---|---|---|
   | **Continue** | F5 | runs to the last step |
   | **Run to Cursor** | | runs to the line your cursor is on in the editor |
-  | **Step Over** | F10 | the next step in this function, running over calls |
-  | **Step Into** | F11 or → | the next step, going into a function the line calls |
-  | **Step Out** | Shift+F11 | runs to the end of this function, back to its caller |
+  | **Step Over** | F10, F11 or → | the next step; a call is one step |
   | **Step Back** | ← | one step back |
   | **Restart** | Ctrl+Shift+F5 | back to the first step |
   | **Stop** | Shift+F5 or Esc | stops stepping and clears the editor |
@@ -351,9 +349,9 @@ examples. It appears in the notebook as a cell of its own, live:
   Or drag the step slider.
 
   The keys work while the pointer or focus is in the Playground (VS Code may keep F10 and F11 for its own debugger).
-  The Playground shows a **note** on what the step did, the **variables** so far (those this step changed
-  highlighted) and the **call stack**, innermost first. Step Into, Over and Out know about calls only when Claude's copy
-  traces into functions defined in the same file; calls into other files are a single step.
+  The Playground shows a **note** on what the step did and the **variables** so far (those this step changed
+  highlighted). The copy traces only the lines of the code you asked about: a call to another function is one step,
+  with its result. (Stepping into calls may come back later.)
 - **What the port simplifies** and **the port's source**, with a link to the original code, so you can check they
   match.
 

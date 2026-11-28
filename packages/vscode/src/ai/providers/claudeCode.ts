@@ -5,8 +5,12 @@ import { join } from "node:path";
 import { StreamParser, describeTool, type ClaudeEvent } from "./claudeStream.js";
 import { AiToolNotFoundError, type AiEvent, type AiProvider, type AiRunRequest } from "./provider.js";
 
-/** Built-in tools Claude may use. Anything else is denied, since nobody is there to approve it. */
-const ALLOWED = ["mcp__codestudy__*", "Read", "Grep", "Glob"];
+/**
+ * Built-in tools Claude may use. Anything else is denied, since nobody is there to approve it. Only these built-in
+ * tools are defined at all (`--tools`): the others' definitions would add about 27k tokens to every request.
+ */
+const BUILT_IN = ["Read", "Grep", "Glob"];
+const ALLOWED = ["mcp__codestudy__*", ...BUILT_IN];
 const DISALLOWED = ["Bash", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch"];
 
 /** The user's own Claude Code, run headless (`claude -p`) with the CodeStudy MCP server and read-only tools. */
@@ -42,6 +46,7 @@ export class ClaudeCodeProvider implements AiProvider {
       "--strict-mcp-config",
       "--mcp-config", mcpConfig,
       "--append-system-prompt-file", systemFile,
+      "--tools", BUILT_IN.join(","),
       "--allowedTools", ALLOWED.join(","),
       "--disallowedTools", DISALLOWED.join(","),
       ...(model ? ["--model", model] : []),

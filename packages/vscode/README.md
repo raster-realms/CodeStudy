@@ -117,10 +117,11 @@ Ask a 🧪 **Playground** cell in a notebook, or right-click a method → **Exam
   Click one to load it.
 - **Controls** for the method's inputs (sliders, checkboxes, dropdowns) with realistic ranges from the code. Set
   your own values any time; the outputs update instantly.
-- **Step through it in your editor, like a debugger:** the usual debug toolbar (Continue, Run to Cursor, Step Over,
-  Step Into, Step Out, Step Back, Restart, Stop, with F5, F10, F11 and Shift+F11), or the step slider. Your real source file shows the **current line** highlighted with an arrow,
-  and the **values** each executed line set (`d = 4000`) as faint text after it. The Playground shows what the step
-  did, the variables (those that just changed highlighted) and the **call stack**. **Stop** clears the editor.
+- **Step through it in your editor, like a debugger:** Continue, Run to Cursor, Step Over, Step Back, Restart and
+  Stop, as icons like VS Code's debug toolbar (F5, F10…), or the step slider. Your real source file shows the
+  **current line** highlighted with an arrow, and the **values** each executed line set (`d = 4000`) as faint text
+  after it. The Playground shows what the step did and the variables (those that just changed highlighted). A call
+  is one step. **Stop** clears the editor.
   If the file was renamed or changed since, stepping happens in a read-only copy of the code as it was explained.
 - **Honest about itself:** it runs a JavaScript copy Claude wrote, shows that copy, links to the original, and lists
   what it simplified. Engine calls it can't copy become inputs with sensible defaults.

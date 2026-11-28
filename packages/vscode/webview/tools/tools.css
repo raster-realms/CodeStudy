@@ -73,23 +73,17 @@
 .tool .debugbar svg { width: 16px; height: 16px; }
 .tool .debugbar [data-go="last"] { color: var(--vscode-debugIcon-continueForeground, #75beff); }
 .tool .debugbar [data-go="cursor"] { color: var(--vscode-debugIcon-continueForeground, #75beff); }
-.tool .debugbar [data-go="into"] { color: var(--vscode-debugIcon-stepIntoForeground, #75beff); }
-.tool .debugbar [data-go="out"] { color: var(--vscode-debugIcon-stepOutForeground, #75beff); }
 .tool .debugbar [data-go="back"] { color: var(--vscode-debugIcon-stepBackForeground, #75beff); }
 .tool .debugbar [data-go="first"] { color: var(--vscode-debugIcon-restartForeground, #89d185); }
 .tool .debugbar [data-go="stop"] { color: var(--vscode-debugIcon-stopForeground, #f48771); opacity: 0.4; }
 .tool.stepping .debugbar [data-go="stop"] { opacity: 1; }
-.tool .stepgrid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(140px, 1fr); gap: 16px; }
-.tool .stepgrid h4 { margin-top: 4px; }
-.tool .callstack { margin: 0; padding-left: 20px; font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
-.tool .callstack li.top { color: var(--cs-solid); font-weight: 600; }
 .tool .vars { border-collapse: collapse; font-family: var(--vscode-editor-font-family); font-size: 0.92em; align-self: start; }
 #cells .tool .vars td { padding: 2px 10px 2px 0; border: none; }
 .tool .vars tr.changed td { color: var(--cs-solid); font-weight: 600; }
 
 /* Plotter */
 .tool .layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 18px; }
-@media (max-width: 700px) { .tool .layout, .tool .grid, .tool .stepgrid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .tool .layout, .tool .grid { grid-template-columns: 1fr; } }
 .tool .suggestions { display: flex; flex-direction: column; gap: 6px; }
 .tool .suggestion span { font-size: 0.88em; color: var(--vscode-descriptionForeground); }
 .tool .plot-why { margin: 2px 0 8px; color: var(--vscode-descriptionForeground); }

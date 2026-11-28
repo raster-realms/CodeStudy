@@ -19,23 +19,18 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
 </div>
 <div class="stepbox">
   <h4>Step through, in your editor</h4>
-  <p class="step-hint">Press Step Into (F11 or →): the current line and its values show in your source file, like a debugger.</p>
+  <p class="step-hint">Press Step Over (F10 or →): the current line and its values show in your source file, like a debugger.</p>
   <div class="debugbar" role="toolbar" aria-label="Step through">
     <button data-go="last" title="Continue to the last step (F5)" aria-label="Continue to the last step (F5)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 3.2 13 8l-6.5 4.8z" fill="currentColor"/></svg></button>
     <button data-go="cursor" title="Run to Cursor: the line your cursor is on in the editor" aria-label="Run to Cursor: the line your cursor is on in the editor"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.2 9.5 8 3 12.8z" fill="currentColor"/><path d="M12.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button data-go="over" title="Step Over (F10)" aria-label="Step Over (F10)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 9.5A5.5 5.5 0 0 1 13 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 3.9 13.2 7.2 10 6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="12.6" r="1.6" fill="currentColor"/></svg></button>
-    <button data-go="into" title="Step Into (F11 or →)" aria-label="Step Into (F11 or →)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 6.2 8 9.2l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="13.2" r="1.6" fill="currentColor"/></svg></button>
-    <button data-go="out" title="Step Out (Shift+F11)" aria-label="Step Out (Shift+F11)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 9.5V2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 4.8 8 1.8l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="13.2" r="1.6" fill="currentColor"/></svg></button>
+    <button data-go="over" title="Step Over: the next step (F10 or →)" aria-label="Step Over: the next step (F10 or →)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 9.5A5.5 5.5 0 0 1 13 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 3.9 13.2 7.2 10 6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="12.6" r="1.6" fill="currentColor"/></svg></button>
     <button data-go="back" title="Step Back (←)" aria-label="Step Back (←)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 0 3 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.4 3.9 2.8 7.2 6 6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="12.6" r="1.6" fill="currentColor"/></svg></button>
     <button data-go="first" title="Restart from the first step (Ctrl+Shift+F5)" aria-label="Restart from the first step (Ctrl+Shift+F5)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 8.6A4.8 4.8 0 1 1 11.2 4.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.8 1.4 11.4 4.6 8.3 4.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button data-go="stop" class="stop" title="Stop: clear the editor (Shift+F5 or Esc)" aria-label="Stop: clear the editor (Shift+F5 or Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="currentColor"/></svg></button>
   </div>
   <div class="stepbar"><input class="step-slider" type="range" min="0" step="1"><span class="step-label"></span></div>
   <p class="step-note"></p>
-  <div class="stepgrid">
-    <div><h4>Variables</h4><table class="vars"></table></div>
-    <div><h4>Call stack</h4><ol class="callstack"></ol></div>
-  </div>
+  <h4>Variables</h4><table class="vars"></table>
 </div>
 <details><summary>What the port simplifies</summary><ul class="notes"></ul></details>
 <details><summary>The port (JavaScript, written by the AI)</summary><pre class="port"></pre></details>`;
@@ -126,8 +121,7 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
     q(".step-label").textContent = has ? `Step ${current + 1} of ${steps.length}` : "No steps recorded";
     q(".step-note").textContent = step ? `${step.line !== undefined ? `Line ${step.line}: ` : ""}${step.note}` : "";
     drawVariables(step);
-    drawCallStack();
-    report({ step: current, line: step?.line, depth: step?.depth, stack: callStack() });
+    report({ step: current, line: step?.line });
     if (stepping) api.post({ type: "toolStep", line: step?.line, values: inlineValues() });
   }
 
@@ -147,22 +141,12 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
     report({ stopped: true });
   }
 
-  const depthAt = (/** @type {number} */ i) => steps[i]?.depth ?? 0;
-  /** The first step after the current one that `ok` accepts, else the last step. */
-  const nextWhere = (/** @type {(i: number) => boolean} */ ok) => {
-    for (let i = current + 1; i < steps.length; i++) if (ok(i)) return i;
-    return steps.length - 1;
-  };
   /** @type {Record<string, () => number | undefined>} */
   const moves = {
     first: () => 0,
     back: () => current - 1,
-    // Into: simply the next step, which goes into a call when there is one.
-    into: () => current + 1,
-    // Over: the next step in this function or its callers, skipping what calls do.
-    over: () => nextWhere((i) => depthAt(i) <= depthAt(current)),
-    // Out: the first step back in the caller.
-    out: () => nextWhere((i) => depthAt(i) < depthAt(current)),
+    // Over: the next step. A call is one step: the port doesn't trace into other functions.
+    over: () => current + 1,
     last: () => steps.length - 1,
   };
 
@@ -172,20 +156,6 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
     const index = after >= 0 ? after : steps.findIndex((s) => s.line === line);
     if (index >= 0) return stepTo(index);
     q(".step-note").textContent = `Line ${line} isn't reached in this example.`;
-  }
-
-  /** Who called whom at the current step, innermost first: rebuilt from the depth of each step so far. */
-  function callStack() {
-    /** @type {string[]} */ const stack = [];
-    for (let i = 0; i <= current && i < steps.length; i++) {
-      stack.length = steps[i].depth + 1;
-      stack[steps[i].depth] = steps[i].fn ?? (steps[i].depth === 0 ? spec.title : "(call)");
-    }
-    return stack.filter(Boolean).reverse();
-  }
-
-  function drawCallStack() {
-    q(".callstack").replaceChildren(...callStack().map((fn, i) => el("li", { textContent: fn, className: i === 0 ? "top" : "" })));
   }
 
   function drawVariables(/** @type {Step | undefined} */ step) {
@@ -246,7 +216,7 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
   // Debugger keys while the pointer or focus is in this Playground (not while typing in one of its fields).
   /** @type {Record<string, string>} */
   const keys = {
-    ArrowRight: "into", F11: "into", ArrowLeft: "back", F10: "over", "Shift+F11": "out",
+    ArrowRight: "over", F10: "over", F11: "over", ArrowLeft: "back",
     F5: "last", "Ctrl+Shift+F5": "first", "Shift+F5": "stop", Escape: "stop",
   };
   root.tabIndex = -1;
@@ -263,7 +233,7 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
   return {
     set,
     goto: (/** @type {number} */ step) => stepTo(step),
-    /** A step button: "into", "over", "out", "back", "first", "last", "stop". */
+    /** A step button: "over", "back", "first", "last", "cursor", "stop". */
     step: (/** @type {string} */ go) => act(go),
     /** The editor's cursor line, answering "To cursor". */
     runTo,

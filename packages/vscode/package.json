@@ -2,7 +2,7 @@
   "name": "codestudy",
   "displayName": "CodeStudy",
   "description": "Stop vibing. Start understanding. Study and review code in VS Code: AI explanations with math and diagrams, debugger-style playgrounds you step through, and live plots.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "raster-realms",
   "license": "MIT",
   "icon": "media/logo.png",

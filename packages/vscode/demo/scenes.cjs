@@ -114,11 +114,10 @@ async function recordPhase() {
   const examples = (await pg()).examples;
   await record("playground", 5, async () => {
     await sleep(1500);
-    // The first example, already loaded. Into the first insertAt call, a few steps inside, Out back to the loop, Over
-    // the next call, then Into the one after that.
+    // The first example, already loaded: step over its lines, back a little, and on.
     await run("codestudy._tool", "playground", "example", 0);
     await sleep(2000);
-    const moves = ["into", "into", "into", "into", "into", "into", "out", "over", "over", "over", "into", "into", "into", "into", "into"];
+    const moves = ["over", "over", "over", "over", "over", "over", "back", "back", "over", "over", "over", "over", "over"];
     for (const go of moves) {
       await run("codestudy._playgroundMove", go);
       await sleep(1300);
@@ -205,7 +204,7 @@ async function shots() {
   // Examples & Playground: stepping inside insertAt, shown in the editor.
   await replay("playground", "sorting.ts", 3);
   await waitFor(async () => (await run("codestudy._playground"))?.steps > 0, "the Playground to run");
-  for (const go of ["into", "into", "into", "into", "into"]) {
+  for (const go of ["over", "over", "over", "over", "over"]) {
     await run("codestudy._playgroundMove", go);
     await sleep(500);
   }

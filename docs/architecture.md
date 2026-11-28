@@ -351,10 +351,15 @@ claude -p
   --no-session-persistence
   --strict-mcp-config --mcp-config <tmp>/mcp.json
   --append-system-prompt-file <tmp>/system.md
+  --tools "Read,Grep,Glob"
   --allowedTools "mcp__codestudy__*,Read,Grep,Glob"
   --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch"
   [--model <codestudy.claudeModel>]
 ```
+
+`--tools` defines only those built-in tools. Without it Claude Code sends all ~30 tool definitions with every
+request (about 36k tokens of context instead of about 9k, measured on a notebook cell), even though the forbidden
+ones can't be used.
 
 - The task prompt goes in on stdin; the working directory is the repository root.
 - `mcp.json` declares one server, `codestudy`, started as VS Code's own runtime (`process.execPath`) with
@@ -535,11 +540,10 @@ Both tools are built on a **port**: a JavaScript copy of some code the AI writes
 
 **Examples & Playground** (`ai/playground/`). The spec adds `examples` (name, kind typical/edge/failure,
 description, values, expected; older answers' `presets` are read the same way), and the port's `run` returns
-`trace`: one `{line, fn, depth, note, vars}` per executed step, `line` numbered as in the file, `depth` 0 for the
-code itself and one deeper inside each call into a function of the same file. `webview/tools/playground.js` loads
-the first example, runs the port, and shows the step's note, the variables (those the step set highlighted) and the
-call stack (rebuilt from the depths so far). Moves: Into = the next step; Over = the next step at the same or a
-lower depth; Out = the next step at a lower depth; Back; To cursor (the page posts `toolCursor`, the extension
+`trace`: one `{line, note, vars}` per executed step of the code itself, `line` numbered as in the file; a call is one
+step (older ports' `fn` and `depth` are read and ignored). `webview/tools/playground.js` loads the first example,
+runs the port, and shows the step's note and the variables (those the step set highlighted). Moves: Continue = the
+last step; Over = the next step; Back; Restart = the first step; To cursor (the page posts `toolCursor`, the extension
 answers with a `runTo` call carrying the editor's cursor line); Stop. A newer input change drops a stale result.
 Stepping happens only in the editor: once the user steps, each step is posted to the extension (`ToolHost` keeps
 one stepper per tool, and only the one stepped last decorates; Stop posts `toolStepOff`) and `editorStepper.ts`
