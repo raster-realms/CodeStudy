@@ -1,12 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { blockMarkdown, parseReply, type TypedBlock } from "../src/ai/notebook/blocks.js";
-import { fromLegacy, history, newCell, notebookMarkdown, type Cell } from "../src/ai/notebook/cells.js";
+import { fromComments, fromLegacy, history, newCell, notebookMarkdown, type Cell } from "../src/ai/notebook/cells.js";
 import { cellPrompt, defaultProposals, followUpPrompt } from "../src/ai/notebook/prompts.js";
 import { resolveRefs } from "../src/ai/notebook/refs.js";
 import { chip, renderCell } from "../src/ai/notebook/render.js";
 
 const code = { path: "racing/drift.h", startLine: 87, endLine: 120, code: "void arcadeDrift() {}", where: "in the working tree", scope: "method" as const, name: "arcadeDrift" };
 const json = (o: unknown) => "Here it is.\n\n```json\n" + JSON.stringify(o) + "\n```";
+
+describe("a saved review conversation", () => {
+  const says = (author: string, authorKind: "human" | "ai", body: string) => ({ id: body, author, authorKind, body, createdAt: "2026-12-12", status: "active" as const });
+
+  it("opens as cells: each question with its answers, and teammates' own messages", () => {
+    const cells = fromComments([says("ann", "human", "Review a.ts"), says("Claude", "ai", "## Issues\nNone"), says("bob", "human", "Looks fine to me"), says("ann", "human", "Why 3?"), says("Claude", "ai", "Because.")], "review");
+    expect(cells.map((c) => [c.type, c.question, c.status, c.output.map((b) => "text" in b && b.text)])).toEqual([
+      ["review", "Review a.ts", "done", ["## Issues\nNone"]],
+      ["chat", "Looks fine to me", "done", ["*Written by bob*"]],
+      ["chat", "Why 3?", "done", ["Because."]],
+    ]);
+    // Continued in a new AI conversation: the review itself is sent along, not its first line.
+    expect(history(cells)).toContain("## Issues\nNone");
+  });
+
+  it("opens a thread the AI started", () => {
+    expect(fromComments([says("Claude", "ai", "Off by one")])).toMatchObject([{ question: "Claude's comment", output: [{ type: "text", text: "Off by one" }] }]);
+  });
+
+  it("names the review, and the part it's about, with or without pinned code", () => {
+    const r = { type: "chat", question: "Why?", reviewId: "cr-1", reviewWhere: ", file `a.ts`", length: "brief" as const };
+    expect(cellPrompt(r)).toContain("About CodeStudy review cr-1, file `a.ts` (look");
+    expect(cellPrompt({ ...r, pinned: code })).toMatch(/review cr-1[\s\S]*void arcadeDrift/);
+  });
+});
 
 describe("a cell's reply", () => {
   it("is read into typed blocks, proposals and a focus", () => {
@@ -20,7 +45,7 @@ describe("a cell's reply", () => {
           { type: "findings", items: [{ severity: "critical", text: "Yaw is set directly" }] },
           { type: "question", text: "Arcade or sim?", options: ["Arcade", "Sim", "", "a", "b"] },
         ],
-        proposals: { math: ["How is yaw limited?", "", "b", "c", "d", "e"], plot: "not a list" },
+        proposals: { math: ["How is yaw limited?", "", "b", "c", "d", "e"], plot: 7 },
         focus: "racing/drift.h:87-120 method arcadeDrift",
       }),
     );
@@ -118,31 +143,45 @@ describe("the notebook", () => {
 });
 
 describe("a cell's prompt", () => {
-  it("has the pinned code, the notebook so far, the cell type's guidance, the length and the format", () => {
+  it("has the pinned code, the notebook so far, the question, and only its own cell type's blocks", () => {
     const p = cellPrompt({ type: "math", question: "How is the angle held?", pinned: code, history: "- In [1] Chat: …", length: "brief" });
-    expect(p).toContain("This cell is: Math.");
     expect(p).toContain("`racing/drift.h:87-120`");
-    expect(p).toContain("Earlier cells (for context; don't repeat them):\n- In [1] Chat: …");
-    expect(p).toContain("The user asks: How is the angle held?");
-    expect(p).toContain('one "formula" block per formula');
-    expect(p).toContain("at most 3 items in any list");
-    expect(p).toContain('"proposals"');
-    expect(p).not.toContain('"focus": the one function'); // code is pinned
+    expect(p).toContain("Earlier cells (context, don't repeat):\n- In [1] Chat: …");
+    expect(p).toContain("Math question: How is the angle held?");
+    expect(p).toContain('{"type":"formula"');
+    expect(p).not.toContain('{"type":"diagram"');
+    expect(p).toContain("at most 3 items per list");
+    expect(p).not.toContain('"focus"'); // code is pinned
   });
 
   it("asks for the code it's about when nothing is pinned, and works on a review", () => {
     const p = cellPrompt({ type: "chat", question: "What changed?", reviewId: "cr-1", length: "normal" });
     expect(p).toContain("CodeStudy review cr-1");
-    expect(p).toContain('"focus": the one function');
+    expect(p).toContain('"focus": "path:start-end');
   });
 
-  it("continuing the conversation: the question first and word for word, the format only if it's new", () => {
-    const p = followUpPrompt({ type: "math", question: "and why two?", length: "brief", pinned: code, knowsFormat: true });
-    expect(p.startsWith("Next cell of the notebook: Math.\nThe user asks: and why two?\n(Still about `racing/drift.h:87-120`, `arcadeDrift`.)")).toBe(true);
-    expect(p).toContain('one "formula" block per formula');
-    expect(p).toContain("Reply in the same JSON format as before");
-    expect(p).not.toContain("void arcadeDrift"); // the code isn't sent again
-    expect(followUpPrompt({ type: "chat", question: "q", length: "brief", knowsFormat: false })).toContain('"blocks": [ ... ]');
+  it("stays small: every cell sends it", () => {
+    for (const type of ["chat", "math", "pseudo", "uml", "used"]) {
+      expect(cellPrompt({ type, question: "q", pinned: code, length: "brief" }).length).toBeLessThan(1400);
+      expect(followUpPrompt({ type, question: "q", pinned: code, length: "brief", knows: new Set([type]) }).length).toBeLessThan(250);
+    }
+  });
+
+  it("continuing the conversation: the question first, the guide and the format only if they're new", () => {
+    const first = followUpPrompt({ type: "math", question: "and why two?", length: "brief", pinned: code, knows: new Set(["chat"]) });
+    expect(first.startsWith("Math question: and why two? (about `racing/drift.h:87-120`, `arcadeDrift`)")).toBe(true);
+    expect(first).toContain('{"type":"formula"');
+    expect(first).toContain("Same JSON format");
+    expect(first).not.toContain("void arcadeDrift"); // the code isn't sent again
+    const again = followUpPrompt({ type: "math", question: "q", length: "brief", knows: new Set(["chat", "math"]) });
+    expect(again).toContain("Answer like the earlier Math cell");
+    expect(again).not.toContain('{"type":"formula"');
+    expect(followUpPrompt({ type: "chat", question: "q", length: "brief", knows: new Set() })).toContain('{"blocks":[');
+  });
+
+  it("reads one follow-up per kind, and the lists older replies had", () => {
+    expect(parseReply(json({ blocks: [{ type: "answer", text: "a" }], next: { chat: "Why?", plot: "Speed" } })).proposals).toMatchObject({ chat: ["Why?"], plot: ["Speed"] });
+    expect(parseReply(json({ blocks: [{ type: "answer", text: "a" }], proposals: { chat: ["Why?", "How?"] } })).proposals).toMatchObject({ chat: ["Why?", "How?"] });
   });
 
   it("has proposals before any answer", () => {

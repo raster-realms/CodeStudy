@@ -1,29 +1,20 @@
 import * as vscode from "vscode";
+import { getRepo } from "../../repo.js";
+import type { ToolLink } from "../../sessions/sessionFile.js";
+import { codeFinder } from "./finder.js";
+import { alwaysStops, rebuildPlayground } from "./rebuild.js";
+import { summarizePlayground, type SimSpec } from "./spec.js";
 import type { CodeSelection } from "../explain/prompts.js";
-import { codeTitle, selectCode } from "../explain/target.js";
+import { selectCode } from "../explain/target.js";
 import type { AnswerPanel } from "../panel/answerPanel.js";
-import { runSpec, type SpecCell, type SpecTool } from "../port/runSpec.js";
 import type { AiRunner, RunResult } from "../runner.js";
-import { playgroundPrompt } from "./prompts.js";
-import { describeSpec, parseSpec, summarizeSpec, type PlaygroundSpec } from "./spec.js";
-
-const playground: SpecTool<PlaygroundSpec> = {
-  kind: "playground",
-  question: "Examples & Playground",
-  title: (s) => `Examples & Playground: ${codeTitle(s)}`,
-  prompt: playgroundPrompt,
-  parse: parseSpec,
-  describe: describeSpec,
-  summarize: summarizeSpec,
-  label: (spec) => spec.title,
-};
+import { runSim, type SimCell } from "./runSim.js";
 
 /**
- * Asks for worked examples and a steppable port of the code, and adds them to the answer as a live section (or, for a
- * follow-up, inside the section it was asked in).
+ * Worked examples of the code to load, change and step through: the real code, run by CodeStudy's simulator.
  */
-export function runPlayground(runner: AiRunner, s: CodeSelection, panel?: AnswerPanel, cell?: SpecCell): Promise<RunResult | undefined> {
-  return runSpec(runner, playground, s, panel, cell);
+export function runPlayground(runner: AiRunner, s: CodeSelection, panel?: AnswerPanel, cell?: SimCell): Promise<RunResult | undefined> {
+  return runSim(runner, "playground", s, panel, cell);
 }
 
 /** Playground with Claude (right-click), and the 🧪 Examples & Playground button under an explanation. */
@@ -47,4 +38,21 @@ export function playgroundCommands(runner: AiRunner): vscode.Disposable[] {
     vscode.commands.registerCommand("codestudy._playgroundMove", (go: string) => runner.lastPanel?.callTool("playground", "step", [go])),
     vscode.commands.registerCommand("codestudy._playgroundEditorStep", () => runner.lastPanel?.lastStep),
   ];
+}
+
+/** Builds a saved notebook's Playgrounds again when they can't run any more (see rebuild.ts). Returns whether any changed. */
+export async function repairPlaygrounds(tools: ToolLink[]): Promise<boolean> {
+  const broken = tools.filter((t) => t.kind === "playground" && alwaysStops(t.spec as Partial<SimSpec>));
+  const repo = broken.length ? await getRepo() : undefined;
+  if (!repo) return false;
+  return vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: "CodeStudy: updating a saved Playground" }, async () => {
+    let changed = false;
+    for (const t of broken) {
+      const spec = await rebuildPlayground(t.spec as SimSpec, t.code, codeFinder(repo, t.code.revision)).catch(() => undefined);
+      if (!spec) continue;
+      Object.assign(t, { spec, summary: summarizePlayground(spec) });
+      changed = true;
+    }
+    return changed;
+  });
 }

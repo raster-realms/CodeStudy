@@ -1,7 +1,7 @@
 {
   "name": "@codestudy/core",
   "version": "0.0.1",
-  "description": "Review engine: data model, git-native storage, diffs and blame.",
+  "description": "Review engine: data model, git-native storage and diffs.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

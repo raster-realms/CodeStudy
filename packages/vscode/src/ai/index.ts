@@ -3,15 +3,14 @@ import type { SessionStore } from "../sessions/sessionStore.js";
 import { askCommands } from "./ask/commands.js";
 import { explainCommands } from "./explain/commands.js";
 import { wireNotebook } from "./notebook/commands.js";
-import { snapshotProvider } from "./playground/editorStepper.js";
-import { playgroundCommands } from "./playground/commands.js";
+import { playgroundCommands, repairPlaygrounds } from "./playground/commands.js";
 import { plotCommands } from "./plot/commands.js";
 import { reviewCommands } from "./review/commands.js";
+import { conversationCommands } from "../reviews/conversations.js";
 import { AiRunner } from "./runner.js";
-import { whyCommands } from "./why/commands.js";
 
 /** Commands that exist as codestudy.claude.<name> and as a provider-neutral twin codestudy.ai.<name>. */
-const AI_COMMANDS = ["review", "reviewFile", "ask", "askAnything", "explain", "explainLine", "explainMethod", "explainClass", "whyLine", "playground", "plot"];
+const AI_COMMANDS = ["review", "reviewFile", "ask", "askAnything", "explain", "explainLine", "explainMethod", "explainClass", "playground", "plot"];
 
 /**
  * Registers every AI command. `onReviewsChanged` is called when a run may have changed reviews (comments, summary).
@@ -22,10 +21,9 @@ export function registerAiCommands(context: vscode.ExtensionContext, onReviewsCh
   runner.onPanel = (panel) => wireNotebook(runner, panel);
   context.subscriptions.push(
     ...reviewCommands(runner),
-    snapshotProvider(),
+    ...conversationCommands(runner, onReviewsChanged),
     ...askCommands(runner),
     ...explainCommands(runner),
-    ...whyCommands(runner),
     ...playgroundCommands(runner),
     ...plotCommands(runner),
 
@@ -33,7 +31,10 @@ export function registerAiCommands(context: vscode.ExtensionContext, onReviewsCh
     // with its live tools; new cells can be run in it.
     vscode.commands.registerCommand("codestudy.session.open", async (node?: { session?: { id: string } }) => {
       const session = node?.session && (await sessions.load(node.session.id));
-      if (session) runner.restore(session);
+      if (!session) return;
+      const fixed = await repairPlaygrounds(session.meta.tools ?? []);
+      const panel = runner.restore(session);
+      if (fixed) await runner.saveSession(panel);
     }),
 
     // Provider-neutral twins ("Review with AI", …). Menus show these instead of the Claude-named commands when the

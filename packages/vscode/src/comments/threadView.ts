@@ -21,12 +21,19 @@ export class ReviewComment implements vscode.Comment {
     avatar: vscode.Uri,
     readonly reviewId: string,
     readonly threadId: string,
+    /** Who is looking: their own approval decides which approve button shows. */
+    user: string,
   ) {
     this.body = new vscode.MarkdownString(c.body);
     this.author = { name: c.author, iconPath: avatar };
     this.timestamp = new Date(c.createdAt);
-    this.contextValue = c.status; // "active" | "suggested"; the comment menus key off it
-    if (c.authorKind === "ai") this.label = c.status === "suggested" ? "✨ AI suggestion" : "✨ AI";
+    // "active" | "suggested" | "editSuggested" | "editApprovedByMe" | "editApplied"; the comment menus key off it
+    const approvedByMe = c.approvedBy?.includes(user) ?? false;
+    this.contextValue = !c.edit ? c.status : c.status !== "suggested" ? "editApplied" : approvedByMe ? "editApprovedByMe" : "editSuggested";
+    if (c.edit) {
+      const approvals = c.approvedBy?.length ? ` · 👍 approved by ${c.approvedBy.join(", ")}` : " · waiting for approval";
+      this.label = (c.status === "suggested" ? "✏️ Edit suggestion" : `✏️ Edit · applied${c.appliedBy ? ` by ${c.appliedBy}` : ""}`) + approvals;
+    } else if (c.authorKind === "ai") this.label = c.status === "suggested" ? "✨ AI suggestion" : "✨ AI";
     this.commentId = c.id;
   }
 }
@@ -38,12 +45,13 @@ export function createThreadView(
   reviewId: string,
   t: Thread,
   avatars: Avatars,
+  user: string,
 ): vscode.CommentThread {
   const last = Math.max(0, doc.lineCount - 1);
   const start = Math.min(t.anchor.startLine - 1, last);
   const end = Math.min(t.anchor.endLine - 1, last);
   const range = new vscode.Range(start, 0, end, doc.lineAt(end).range.end.character);
-  const comments = visibleComments(t).map((c) => new ReviewComment(c, avatars[c.authorKind], reviewId, t.id));
+  const comments = visibleComments(t).map((c) => new ReviewComment(c, avatars[c.authorKind], reviewId, t.id, user));
   const thread = controller.createCommentThread(doc.uri, range, comments);
   thread.label = SEVERITY_LABEL[t.severity] + (t.resolved ? " · ✅ resolved" : "");
   thread.contextValue = t.resolved ? "resolved" : "open"; // the thread menus key off it

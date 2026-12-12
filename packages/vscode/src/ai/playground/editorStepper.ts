@@ -1,23 +1,12 @@
 import * as vscode from "vscode";
 import { getRepo } from "../../repo.js";
 import { parseRevisionUri } from "../../uris.js";
-import type { CodeSelection } from "../explain/prompts.js";
-import { SNAPSHOT_SCHEME, holdsCode, snapshotText } from "./snapshot.js";
-
-/** The read-only copies stepping opens when the code isn't where it was: uri → text. */
-const snapshots = new Map<string, string>();
-
-/** Serves those copies. Registered once (ai/index.ts). */
-export function snapshotProvider(): vscode.Disposable {
-  return vscode.workspace.registerTextDocumentContentProvider(SNAPSHOT_SCHEME, {
-    provideTextDocumentContent: (uri) => snapshots.get(uri.toString()) ?? "",
-  });
-}
+import { movedBy } from "./snapshot.js";
 
 /**
  * Stepping through a Playground happens in the source file, like a debugger: the current line is highlighted with an
  * arrow in the gutter; every executed line shows its values as faint text after it. It steps in a visible editor or
- * the working-tree file when that still holds the explained code at its lines; else in a read-only copy of the code.
+ * the working-tree file, wherever the explained code is in it now. When it isn't there any more, nothing is opened.
  */
 export class EditorStepper implements vscode.Disposable {
   private readonly current: vscode.TextEditorDecorationType;
@@ -25,14 +14,11 @@ export class EditorStepper implements vscode.Disposable {
     after: { color: new vscode.ThemeColor("editorCodeLens.foreground"), fontStyle: "italic", margin: "0 0 0 2em" },
   });
   private editor: vscode.TextEditor | undefined;
-  private readonly path: string;
-
   constructor(
     extensionUri: vscode.Uri,
-    /** The code the Playground was made from: its file (repository-relative), lines and text. */
-    private readonly code: CodeSelection,
+    /** The code the Playground steps through, its file relative to the repository. */
+    private readonly code: { path: string; startLine: number; code: string },
   ) {
-    this.path = code.path;
     this.current = vscode.window.createTextEditorDecorationType({
       isWholeLine: true,
       backgroundColor: new vscode.ThemeColor("editor.stackFrameHighlightBackground"),
@@ -60,7 +46,8 @@ export class EditorStepper implements vscode.Disposable {
     const editor = await this.findEditor();
     if (!editor) return undefined;
     const doc = editor.document;
-    const at = (n: number) => doc.lineAt(Math.min(Math.max(n - 1, 0), doc.lineCount - 1)).range;
+    const by = this.moved(doc) ?? 0;
+    const at = (n: number) => doc.lineAt(Math.min(Math.max(n - 1 + by, 0), doc.lineCount - 1)).range;
     editor.setDecorations(this.current, line ? [at(line)] : []);
     editor.setDecorations(
       this.values,
@@ -87,30 +74,24 @@ export class EditorStepper implements vscode.Disposable {
     this.values.dispose();
   }
 
-  /** The line (1-based) the cursor is on in the editor stepping happens in, for "To cursor". */
-  cursorLine(): number | undefined {
-    const editor = this.visibleEditor();
-    return editor ? editor.selection.active.line + 1 : undefined;
-  }
-
-  /** Whether a document still holds the explained code at its lines. */
-  private holds(doc: vscode.TextDocument): boolean {
-    return doc.uri.scheme === SNAPSHOT_SCHEME || holdsCode(doc.getText(), this.code.startLine, this.code.code);
+  /** How far the explained code moved in a document, or undefined when it isn't there any more. */
+  private moved(doc: vscode.TextDocument): number | undefined {
+    return movedBy(doc.getText(), this.code.startLine, this.code.code);
   }
 
   /** A visible editor to step in: the one stepped in last, else one showing the file (or a review diff of it) whose
    * lines still hold the explained code. */
   private visibleEditor(): vscode.TextEditor | undefined {
-    if (this.editor && vscode.window.visibleTextEditors.includes(this.editor)) return this.editor;
+    if (this.editor && vscode.window.visibleTextEditors.includes(this.editor) && this.moved(this.editor.document) !== undefined) return this.editor;
     const shows = (e: vscode.TextEditor) => {
       const ref = parseRevisionUri(e.document.uri);
-      const same = ref ? ref.path === this.path : e.document.uri.scheme === "file" && e.document.uri.fsPath.replace(/\\/g, "/").endsWith(`/${this.path}`);
-      return same && this.holds(e.document);
+      const same = ref ? ref.path === this.code.path : e.document.uri.scheme === "file" && e.document.uri.fsPath.replace(/\\/g, "/").endsWith(`/${this.code.path}`);
+      return same && this.moved(e.document) !== undefined;
     };
     return vscode.window.visibleTextEditors.find(shows);
   }
 
-  /** The editor to step in: a visible one, else the working-tree file opened beside, else a read-only copy. */
+  /** The editor to step in: a visible one, else the working-tree file opened beside. */
   private async findEditor(): Promise<vscode.TextEditor | undefined> {
     this.editor = this.visibleEditor();
     if (this.editor) return this.editor;
@@ -118,24 +99,21 @@ export class EditorStepper implements vscode.Disposable {
     const repo = await getRepo();
     if (repo) {
       try {
-        const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.Uri.file(repo.root), this.path));
-        if (this.holds(doc)) return (this.editor = await open(doc));
+        const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.Uri.file(repo.root), this.code.path));
+        if (this.moved(doc) !== undefined) return (this.editor = await open(doc));
       } catch {
         // The file isn't in the working tree any more (renamed or deleted).
       }
     }
-    // The code moved or changed since it was explained: step in a read-only copy of it, at its original lines.
-    const uri = vscode.Uri.from({ scheme: SNAPSHOT_SCHEME, path: `/${this.path} (as explained)` });
-    snapshots.set(uri.toString(), snapshotText(this.code.startLine, this.code.code));
-    let doc = await vscode.workspace.openTextDocument(uri);
-    if (doc.languageId === "plaintext") {
-      const ext = this.path.split(".").pop() ?? "";
-      const lang = (await vscode.languages.getLanguages()).find((l) => l === ext) ?? { ts: "typescript", js: "javascript", h: "cpp", inl: "cpp", hpp: "cpp", cc: "cpp", cs: "csharp", py: "python" }[ext];
-      if (lang) doc = await vscode.languages.setTextDocumentLanguage(doc, lang);
+    if (!this.told) {
+      this.told = true;
+      void vscode.window.showInformationMessage(
+        `CodeStudy: this code in ${this.code.path} has changed since the Playground was made, so the steps show only in the notebook. Run the Playground again to step through it as it is now.`,
+      );
     }
-    void vscode.window.showInformationMessage(
-      `CodeStudy: ${this.path} has changed since this Playground was made, so stepping shows the code as it was explained.`,
-    );
-    return (this.editor = await open(doc));
+    return undefined;
   }
+
+  /** Said once that the code has changed. */
+  private told = false;
 }

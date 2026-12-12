@@ -19,6 +19,18 @@ await build({
   define: { __KATEX_VERSION__: JSON.stringify(require("katex/package.json").version) },
 });
 
+// The simulator behind the Playground and Plot, for the answer page: window.CodeStudySim.
+await build({
+  entryPoints: ["src/ai/playground/sim/simulate.ts"],
+  bundle: true,
+  minify: true,
+  keepNames: true,
+  format: "iife",
+  globalName: "CodeStudySim",
+  target: "es2022",
+  outfile: "dist/sim.js",
+});
+
 // The MCP server runs as its own process (started by Claude Code), with VS Code's runtime acting as Node.
 await build({
   entryPoints: ["../mcp/src/cli.ts"],
@@ -39,4 +51,4 @@ function copyAssets(pkg, files) {
 }
 copyAssets("katex", ["katex.min.css", "fonts"]);
 copyAssets("mermaid", ["mermaid.min.js"]);
-console.log("built dist/extension.js, dist/mcp.mjs, dist/katex, dist/mermaid");
+console.log("built dist/extension.js, dist/sim.js, dist/mcp.mjs, dist/katex, dist/mermaid");

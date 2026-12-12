@@ -16,8 +16,9 @@ Facts (call sites, relationships, blame) come from analysis and git, never inven
 - [x] Comments through the VS Code Comments API: threads, replies, resolve, reopen, Note/Question/Defect
 - [x] Show AI suggestions with accept/dismiss
 - [ ] Re-anchoring comments after code changes (context hash already stored)
-- [ ] Revision slider as a proper UI (now a two-step pick)
-- [x] Blame, basic: Blame This Line in files and review diffs, with Ask Claude Why
+- [x] Revisions of uncommitted changes: Update, and a Revisions section to switch between them
+- [ ] Playground as a debug session: VS Code's own call stack and variables, stepping into the methods it calls
+- [ ] Blame (a basic version was removed for now, with everything built on it)
 - [ ] Blame gutter/hover in the review diff
 
 ## Phase 2: Claude reviews (weeks 5–6) → public beta 0.1
@@ -25,7 +26,7 @@ Facts (call sites, relationships, blame) come from analysis and git, never inven
 - [x] Claude buttons run the user's own Claude Code headless, with the MCP server bundled in the extension
 - [x] Review with Claude, Review This File, Ask about a review; large reviews pick their riskiest files
 - [x] Explain (selection, method, class, line) with Math, Examples, Where it's used and UML sections on demand
-- [x] Why is this line like this?
+- [ ] Why is this line like this? (removed for now: it needs blame)
 - [ ] `.mcp.json` snippet command; `npx` package for the MCP server
 - [ ] `review-changes` prompt polished on real branches (cargame)
 - [ ] Check Anthropic's terms for products that run users' Claude Code subscriptions before selling
@@ -34,7 +35,7 @@ Facts (call sites, relationships, blame) come from analysis and git, never inven
 ## Blame (spans phases 1–3)
 
 1. **Review-aware blame**: each line shows its commit and the CodeStudy review that covered it
-   (or "never reviewed"). In core and MCP (`get_blame`) now.
+   (or "never reviewed"). Removed for now.
 2. **Move-aware**: follows code moved or copied between files (`-M -C`), so refactors don't hide the original author.
 3. **Ignore noise**: honour `.git-blame-ignore-revs` for formatting commits.
 4. **Blame through history**: step back to the commit before a line changed ("blame the parent") from the diff view.

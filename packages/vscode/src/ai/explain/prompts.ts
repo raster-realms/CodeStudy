@@ -13,12 +13,17 @@ export interface CodeSelection {
   scope: ExplainScope;
   /** The method or class name, when known. */
   name?: string;
+  /** The commit it was read at; undefined for the working tree. */
+  revision?: string;
 }
 
 /** Big classes aren't pasted into the prompt; the AI reads the range itself. */
 const MAX_INLINE_CODE = 12000;
 
-const WHAT: Record<ExplainScope, string> = { line: "this line", selection: "this code", method: "this method", class: "this class" };
+export const WHAT: Record<ExplainScope, string> = { line: "this line", selection: "this code", method: "this method", class: "this class" };
+
+/** `car.ts:1-3`, in backticks. */
+export const location = (s: CodeSelection) => `\`${s.path}:${s.startLine}${s.endLine > s.startLine ? `-${s.endLine}` : ""}\``;
 
 /**
  * "This method (`speed`), from `car.ts:1-3` (in the working tree, written in TypeScript):" and the code, fenced with
@@ -26,7 +31,7 @@ const WHAT: Record<ExplainScope, string> = { line: "this line", selection: "this
  */
 export function codeBlock(s: CodeSelection): string {
   const what = `${WHAT[s.scope]}${s.name ? ` (\`${s.name}\`)` : ""}`;
-  const loc = `\`${s.path}:${s.startLine}${s.endLine > s.startLine ? `-${s.endLine}` : ""}\``;
+  const loc = location(s);
   const lang = languageOf(s.path);
   const fence = "```" + (lang?.id ?? "");
   const code = s.code.length > MAX_INLINE_CODE ? `(${s.endLine - s.startLine + 1} lines; read them yourself)` : `${fence}\n${s.code}\n\`\`\``;

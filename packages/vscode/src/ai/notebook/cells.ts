@@ -3,6 +3,7 @@
  * of answer is wanted) and its output (typed blocks). See docs/adr/0001-notebook-answers.md. No VS Code imports.
  */
 import { randomBytes } from "node:crypto";
+import type { Comment } from "@codestudy/core";
 import type { AiUsage } from "../providers/provider.js";
 import { blockMarkdown, type TypedBlock } from "./blocks.js";
 import { sectionsOf, sectionText } from "../panel/sections.js";
@@ -57,6 +58,28 @@ export const newCell = (type: string, question: string): Cell => ({
   output: [],
 });
 
+/**
+ * A review conversation's comments as cells: each question with the AI's answers under it. A person's message nobody
+ * asked the AI about (a reply to the team) is a cell that says who wrote it.
+ */
+export function fromComments(comments: Comment[], firstType = "chat"): Cell[] {
+  const cells: Cell[] = [];
+  let answering = false;
+  comments.forEach((c, i) => {
+    if (c.authorKind === "ai") {
+      if (!answering) cells.push({ ...newCell("chat", `${c.author}'s comment`), status: "done" });
+      cells[cells.length - 1].output.push({ type: "text", text: c.body });
+      answering = true;
+      return;
+    }
+    answering = comments[i + 1]?.authorKind === "ai";
+    const cell: Cell = { ...newCell(cells.length ? "chat" : firstType, c.body), status: "done" };
+    if (!answering) cell.output.push({ type: "text", text: `*Written by ${c.author}*` });
+    cells.push(cell);
+  });
+  return cells;
+}
+
 /** The notebook written out as Markdown: each cell's question and output. The session file's body and the export. */
 export function notebookMarkdown(cells: Cell[], tool: (index: number) => string = () => ""): string {
   return cells
@@ -68,7 +91,7 @@ export function notebookMarkdown(cells: Cell[], tool: (index: number) => string 
     .join("\n\n");
 }
 
-/** A short summary of the cells before `upTo`, for the next cell's prompt: questions and their main answers. */
+/** A short summary of the cells before `upTo`, for the next cell's prompt: questions and their main answers (free text, such as a review, nearly whole). */
 export function history(cells: Cell[], upTo?: string): string {
   const end = upTo ? cells.findIndex((c) => c.id === upTo) : cells.length;
   return cells
@@ -76,11 +99,11 @@ export function history(cells: Cell[], upTo?: string): string {
     .filter((c) => c.status === "done")
     .map((c, i) => {
       const answer = c.output.find((b) => b.type === "answer" || b.type === "text");
-      const gist = answer && "text" in answer ? answer.text.replace(/\s+/g, " ").slice(0, 300) : "";
+      const gist = answer && "text" in answer ? (answer.type === "text" ? answer.text.slice(0, 2500) : answer.text.replace(/\s+/g, " ").slice(0, 300)) : "";
       return `- In [${i + 1}] ${cellType(c.type).label}: ${c.question}${gist ? `\n  → ${gist}` : ""}`;
     })
     .join("\n")
-    .slice(-4000);
+    .slice(-6000);
 }
 
 /** The cell type a section heading of an older session stands for. */

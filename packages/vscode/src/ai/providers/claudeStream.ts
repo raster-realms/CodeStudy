@@ -121,8 +121,6 @@ export function describeTool(name: string, input: Record<string, unknown>, root?
       return `Reading diff of ${s("path")}`;
     case "get_file":
       return `Reading ${s("path")}${s("revision") ? ` at ${s("revision").slice(0, 7)}` : ""}`;
-    case "get_blame":
-      return `Blaming ${s("path")}`;
     case "get_commit":
       return `Reading commit ${s("revision").slice(0, 7)}`;
     case "add_comment":

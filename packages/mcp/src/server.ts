@@ -24,7 +24,7 @@ export function createServer(repoPath: string): McpServer {
             type: "text",
             text:
               `Review CodeStudy review ${reviewId}. Call get_review, then get_diff for each changed file. ` +
-              `Read surrounding code with get_file and use get_blame where the history explains a change. ` +
+              `Read surrounding code with get_file. ` +
               `Leave comments with add_comment only for real issues: bugs, risky changes, unclear code ` +
               `(severity "defect" for bugs). Finish with set_review_summary: what changed, the risks, ` +
               `and where a human reviewer should look first.`,

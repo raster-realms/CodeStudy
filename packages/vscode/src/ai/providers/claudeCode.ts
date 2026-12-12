@@ -31,13 +31,11 @@ export class ClaudeCodeProvider implements AiProvider {
     writeFileSync(
       mcpConfig,
       JSON.stringify({
-        mcpServers: {
-          // VS Code's own runtime acts as Node, so the user doesn't need Node installed.
-          codestudy: { command: process.execPath, args: [req.mcpScript, "--repo", req.cwd], env: { ELECTRON_RUN_AS_NODE: "1" } },
-        },
+        // VS Code's own runtime acts as Node, so the user doesn't need Node installed.
+        mcpServers: req.noTools ? {} : { codestudy: { command: process.execPath, args: [req.mcpScript, "--repo", req.cwd], env: { ELECTRON_RUN_AS_NODE: "1" } } },
       }),
     );
-    writeFileSync(systemFile, req.systemPrompt);
+    writeFileSync(systemFile, `${req.systemPrompt}\nRepository root (the working directory): ${req.cwd}`);
 
     const args = [
       "-p",
@@ -45,9 +43,10 @@ export class ClaudeCodeProvider implements AiProvider {
       "--verbose",
       "--strict-mcp-config",
       "--mcp-config", mcpConfig,
-      "--append-system-prompt-file", systemFile,
-      "--tools", BUILT_IN.join(","),
-      "--allowedTools", ALLOWED.join(","),
+      // Instead of Claude Code's own, which is about editing code: nearly half the tokens of a short request.
+      "--system-prompt-file", systemFile,
+      "--tools", req.noTools ? "" : BUILT_IN.join(","),
+      ...(req.noTools ? [] : ["--allowedTools", ALLOWED.join(",")]),
       "--disallowedTools", DISALLOWED.join(","),
       // A notebook is one Claude Code conversation: the first cell starts it, the next ones resume it. Runs outside
       // a notebook leave nothing behind.
@@ -63,7 +62,7 @@ export class ClaudeCodeProvider implements AiProvider {
     const translate = (e: ClaudeEvent): AiEvent => {
       switch (e.kind) {
         case "init":
-          return { kind: "init", toolsConnected: e.mcpConnected, toolsStatus: e.mcpStatus };
+          return { kind: "init", toolsConnected: e.mcpConnected || !!req.noTools, toolsStatus: e.mcpStatus };
         case "tool":
           return { kind: "tool", name: e.name.replace(/^mcp__codestudy__/, ""), step: describeTool(e.name, e.input, req.cwd) };
         case "text":
@@ -82,7 +81,7 @@ export class ClaudeCodeProvider implements AiProvider {
       // On Windows an npm-installed `claude` is a .cmd shim, which needs a shell. Every argument above is free of
       // spaces except paths, which get quoted; the prompt goes through stdin, never the command line.
       const useShell = process.platform === "win32" && !/\.exe$/i.test(exe);
-      const quote = (a: string) => (useShell && /[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
+      const quote = (a: string) => (useShell && (!a || /[\s"]/.test(a)) ? `"${a.replace(/"/g, '\\"')}"` : a);
       const child = spawn(quote(exe), args.map(quote), { cwd: req.cwd, shell: useShell, windowsHide: true });
 
       const parser = new StreamParser();

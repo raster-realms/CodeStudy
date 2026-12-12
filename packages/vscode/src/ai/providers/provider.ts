@@ -34,7 +34,7 @@ export interface AiRunRequest {
   cwd: string;
   /** The task (markdown). */
   prompt: string;
-  /** CodeStudy's rules for every run, added to the provider's own system prompt. */
+  /** CodeStudy's rules for every run. */
   systemPrompt: string;
   /** The bundled CodeStudy MCP server (dist/mcp.mjs), to give the AI the review tools. */
   mcpScript: string;
@@ -45,6 +45,8 @@ export interface AiRunRequest {
    * the AI remembers the notebook's earlier questions and its own answers.
    */
   conversation?: { id: string; resume: boolean };
+  /** The prompt has all the AI needs: leave the tools out, whose descriptions are sent (and paid for) with each request. */
+  noTools?: boolean;
 }
 
 /**

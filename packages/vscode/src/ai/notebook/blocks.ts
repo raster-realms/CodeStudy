@@ -124,9 +124,11 @@ export function parseReply(text: string): Reply {
     return { blocks: prose ? [{ type: "text", text: prose }] : [], proposals: {}, fallback: true };
   }
   const proposals: Record<string, string[]> = {};
-  if (raw.proposals && typeof raw.proposals === "object") {
-    for (const [type, list] of Object.entries(raw.proposals as Json)) {
-      const items = (Array.isArray(list) ? list : []).map((p) => str(p, 120)).filter(Boolean).slice(0, 4);
+  // "next" has one question per kind; "proposals" is what it was called before 0.3, with a list for each.
+  const next = raw.next ?? raw.proposals;
+  if (next && typeof next === "object") {
+    for (const [type, list] of Object.entries(next as Json)) {
+      const items = (Array.isArray(list) ? list : [list]).map((p) => str(p, 120)).filter(Boolean).slice(0, 4);
       if (items.length) proposals[type] = items;
     }
   }

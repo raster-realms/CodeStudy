@@ -1,60 +1,85 @@
 /**
- * A Playground ("Examples & Playground"): the AI's port of some code, with worked examples you can load and step
- * through like a debugger. No VS Code imports.
+ * What a live Playground or Plot holds: the simulation (the repository's code and its setup) with its inputs, worked
+ * examples and plots. No VS Code imports.
  */
-import { knownValues, list, parsePort, readJson, str, type PortSpec, type PortValue } from "../port/portSpec.js";
+import type { PortInput, PortOutput, PortValue } from "../port/portSpec.js";
+import type { Simulation } from "./sim/build.js";
+import type { SimPlot, SimSource, Setup } from "./sim/simulate.js";
 
-export type { PortInput as PlaygroundInput } from "../port/portSpec.js";
-
-/** A worked example: a named set of inputs, what it shows, and the result the AI expects. */
+/** A worked example: a named set of inputs, what it shows, and the result (from running it). */
 export interface Example {
   name: string;
-  /** e.g. "typical", "edge", "failure" */
+  /** Older Playgrounds: "typical", "edge", "failure". */
   kind?: string;
   description?: string;
   values: Record<string, PortValue>;
   expected?: string;
 }
 
-/**
- * The port's `run(input)` returns its outputs plus `trace`: the steps it took, each with the line of the original code
- * (as numbered in the file), a note on what the line does, and the variables after it.
- */
-export interface PlaygroundSpec extends PortSpec {
+export interface SimSpec {
+  title: string;
+  /** Runs on the answer page (dist/sim.js). Playgrounds saved before 0.3 have `code`, a JavaScript port, instead. */
+  sim: SimSource;
+  inputs: PortInput[];
+  outputs: PortOutput[];
   examples: Example[];
+  plots: SimPlot[];
+  notes: string[];
 }
 
-/** Validates the AI's spec. Returns the spec, or the reason it can't be used. */
-export function parseSpec(answer: string): { spec: PlaygroundSpec } | { error: string } {
-  const json = readJson(answer);
-  if ("error" in json) return json;
-  const port = parsePort(json.raw, "Playground");
-  if ("error" in port) return port;
-  // Older answers called the examples "presets".
-  const examples = list(json.raw.examples ?? json.raw.presets)
-    .filter((e) => str(e.name) && e.values && typeof e.values === "object")
-    .slice(0, 8)
-    .map((e) => ({
-      name: str(e.name),
-      kind: str(e.kind) || undefined,
-      description: str(e.description) || undefined,
-      values: knownValues(e.values, port.port.inputs),
-      expected: str(e.expected) || undefined,
-    }));
-  return { spec: { ...port.port, examples } };
+/** The spec of a simulation that ran. */
+export function simSpec(setup: Setup, s: Simulation, title: string): SimSpec {
+  const first = s.runs.find((r) => r.ok && !r.stopped);
+  const outputs = first?.ok ? first.results.map((r) => ({ name: r.name, label: r.name })) : [];
+  const numbers = new Set(first?.ok ? first.results.filter((r) => r.num !== undefined).map((r) => r.name) : []);
+  const kind = (name: string) => s.inputs.find((i) => i.name === name)?.kind;
+  const plots = setup.plots
+    .map((p) => ({
+      ...p,
+      // With one result there's only one thing to plot, whatever the AI called it.
+      ys: numbers.size === 1 ? [...numbers] : p.ys.filter((y) => numbers.has(y)).slice(0, 4),
+      compare: p.compare && ["boolean", "choice"].includes(kind(p.compare) ?? "") ? p.compare : undefined,
+    }))
+    .filter((p) => p.title && kind(p.x) === "number" && p.ys.length)
+    .slice(0, 6);
+  const own = s.assumed.filter((a) => !a.includes(" "));
+  const skipped = s.assumed.filter((a) => a.includes(" "));
+  return {
+    title: setup.title || title,
+    sim: s.src,
+    inputs: s.inputs,
+    outputs,
+    examples: s.examples.map((e, i) => ({ ...e, description: e.description || undefined, expected: expected(s, i) })),
+    plots,
+    notes: [...setup.notes, ...(own.length ? [`Simplified or left out: ${own.join(", ")}`] : []), ...skipped].slice(0, 8),
+  };
 }
 
-/** What the answer shows above the live Playground instead of the raw spec: its heading and what it does. */
-export function describeSpec(spec: PlaygroundSpec): string {
-  return `## 🧪 Examples & Playground: ${spec.title}
-${spec.inputs.map((i) => i.label).join(", ")} → ${spec.outputs.map((o) => o.label).join(", ")}. Pick an example (or set your own values) and step through the code.`;
+function expected(s: Simulation, i: number): string | undefined {
+  const r = s.runs[i];
+  if (!r?.ok) return undefined;
+  if (r.stopped) return `stops: ${r.stopped}`;
+  const all = r.results.map((x) => (x.name === "result" ? x.value : `${x.name} = ${x.value}`)).join(", ");
+  return all.length > 80 ? `${all.slice(0, 79)}…` : all || undefined;
 }
 
-/** The Playground in writing, for exports (which can't run it): the examples and what the port simplifies. */
-export function summarizeSpec(spec: PlaygroundSpec): string {
-  const examples = spec.examples
-    .map((e) => `- **${e.name}**${e.kind ? ` (${e.kind})` : ""}${e.description ? `: ${e.description}` : ""}${e.expected ? ` → ${e.expected}` : ""}`)
-    .join("\n");
+/** The line above a live Playground. */
+export const describePlayground = (spec: SimSpec) =>
+  `${spec.inputs.map((i) => i.label).join(", ")}${spec.outputs.length ? ` → ${spec.outputs.map((o) => o.label).join(", ")}` : ""}. Pick an example (or set your own values) and step through the code.`;
+
+/** The line above a live Plot. */
+export const describePlot = (spec: SimSpec) => `${spec.plots.length} suggested plot(s). Pick one, and move the sliders to see the curves change.`;
+
+/** The Playground in writing, for exports (which can't run it). */
+export function summarizePlayground(spec: SimSpec): string {
+  const examples = spec.examples.map((e) => `- **${e.name}**${e.description ? `: ${e.description}` : ""}${e.expected ? ` → ${e.expected}` : ""}`).join("\n");
   const notes = spec.notes.map((n) => `- ${n}`).join("\n");
-  return [examples && `Examples:\n\n${examples}`, notes && `What the port simplifies:\n\n${notes}`].filter(Boolean).join("\n\n");
+  return [examples && `Examples:\n\n${examples}`, notes && `What the simulation simplifies:\n\n${notes}`].filter(Boolean).join("\n\n");
+}
+
+/** The Plot in writing: its suggested plots. */
+export function summarizePlot(spec: SimSpec): string {
+  const label = (name: string) => spec.inputs.find((i) => i.name === name)?.label ?? name;
+  const plots = spec.plots.map((p) => `- **${p.title}**: ${p.ys.join(", ")} against ${label(p.x)}${p.compare ? `, per ${label(p.compare)}` : ""}${p.why ? `. ${p.why}` : ""}`);
+  return `Suggested plots:\n\n${plots.join("\n")}`;
 }

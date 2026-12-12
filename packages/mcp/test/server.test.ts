@@ -46,7 +46,7 @@ describe("codestudy MCP server", () => {
   it("exposes the review tools and prompt", async () => {
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(tools).toEqual(
-      ["add_comment", "get_blame", "get_commit", "get_diff", "get_file", "get_review", "list_reviews", "set_review_summary"].sort(),
+      ["add_comment", "get_commit", "get_diff", "get_file", "get_review", "list_reviews", "set_review_summary"].sort(),
     );
     const prompts = (await client.listPrompts()).prompts.map((p) => p.name);
     expect(prompts).toContain("review-changes");
@@ -57,14 +57,6 @@ describe("codestudy MCP server", () => {
     expect(list[0].title).toBe("Faster car");
     const diff = textOf(await client.callTool({ name: "get_diff", arguments: { reviewId, path: "car.ts" } }));
     expect(diff).toContain("+  return 2;");
-  });
-
-  it("returns blame with review links", async () => {
-    const res = JSON.parse(textOf(await client.callTool({ name: "get_blame", arguments: { path: "car.ts" } })));
-    const line2 = res.lines.find((l: any) => l.line === 2);
-    const commit = Object.entries(res.commits).find(([sha]) => sha.startsWith(line2.commit))![1] as any;
-    expect(commit.summary).toBe("faster car");
-    expect(commit.reviews).toEqual([reviewId]);
   });
 
   it("returns a commit with its message, diff and covering reviews", async () => {

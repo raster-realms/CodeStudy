@@ -1,11 +1,4 @@
-/**
- * When the explained code isn't where it was (the file was renamed, or its lines changed since), stepping shows a
- * read-only copy of it instead: the code at its original line numbers, so the steps' lines still match.
- * No VS Code imports.
- */
-
-/** The scheme of those read-only copies (editorStepper.ts serves them). */
-export const SNAPSHOT_SCHEME = "codestudy-step";
+/** Finding explained code in a file as it is now. No VS Code imports. */
 
 const norm = (s: string) => s.replace(/\r\n?/g, "\n").split("\n").map((l) => l.trimEnd());
 
@@ -16,7 +9,15 @@ export function holdsCode(fileText: string, startLine: number, code: string): bo
   return have.length === want.length && have.every((l, i) => l === want[i]);
 }
 
-/** The read-only copy's text: blank lines up to `startLine`, then the code, so its line numbers are the original ones. */
-export function snapshotText(startLine: number, code: string): string {
-  return "\n".repeat(Math.max(0, startLine - 1)) + code.replace(/\r\n?/g, "\n");
+/** How many lines `code` moved from `startLine` in `fileText`: 0 when it's still there, undefined when it changed or is gone. */
+export function movedBy(fileText: string, startLine: number, code: string): number | undefined {
+  if (holdsCode(fileText, startLine, code)) return 0;
+  const want = norm(code);
+  const have = norm(fileText);
+  let best: number | undefined;
+  for (let at = 0; at + want.length <= have.length; at++) {
+    const by = at - (startLine - 1);
+    if ((best === undefined || Math.abs(by) < Math.abs(best)) && want.every((l, i) => l === have[at + i])) best = by;
+  }
+  return best;
 }

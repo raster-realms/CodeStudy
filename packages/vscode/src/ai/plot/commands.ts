@@ -1,29 +1,16 @@
 import * as vscode from "vscode";
 import type { CodeSelection } from "../explain/prompts.js";
-import { codeTitle, selectCode } from "../explain/target.js";
+import { selectCode } from "../explain/target.js";
 import type { AnswerPanel } from "../panel/answerPanel.js";
-import { runSpec, type SpecCell, type SpecTool } from "../port/runSpec.js";
+import { runSim, type SimCell } from "../playground/runSim.js";
 import type { AiRunner, RunResult } from "../runner.js";
-import { plotPrompt } from "./prompts.js";
-import { describePlotSpec, parsePlotSpec, summarizePlotSpec, type PlotSpec } from "./spec.js";
-
-const plotter: SpecTool<PlotSpec> = {
-  kind: "plot",
-  question: "Plot",
-  title: (s) => `Plot: ${codeTitle(s)}`,
-  prompt: plotPrompt,
-  parse: parsePlotSpec,
-  describe: describePlotSpec,
-  summarize: summarizePlotSpec,
-  label: (spec) => spec.title,
-};
 
 /**
  * Asks what's worth plotting about the code, and adds the Plotter with those suggestions to the answer (or, for a
  * follow-up, inside the section it was asked in).
  */
-export function runPlot(runner: AiRunner, s: CodeSelection, panel?: AnswerPanel, cell?: SpecCell): Promise<RunResult | undefined> {
-  return runSpec(runner, plotter, s, panel, cell);
+export function runPlot(runner: AiRunner, s: CodeSelection, panel?: AnswerPanel, cell?: SimCell): Promise<RunResult | undefined> {
+  return runSim(runner, "plot", s, panel, cell);
 }
 
 /** Plot with Claude (right-click), and the 📈 Plot button under an explanation. */

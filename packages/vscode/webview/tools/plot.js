@@ -1,6 +1,6 @@
 // The Plotter, drawn inside the answer as one of its sections (blocks/tool.js mounts it). Lists the AI's suggested
-// plots and draws nothing until one is picked; then it runs the AI's port in a sealed-off worker (shared/port.js)
-// across the x range, with sliders for the other inputs, a hover crosshair, and "Keep curve" to compare.
+// plots and draws nothing until one is picked; then CodeStudy's simulator (dist/sim.js) runs the real code across the x
+// range (plots saved before 0.3 have a JavaScript port by the AI instead, shared/port.js), with sliders for the other inputs, a hover crosshair, and "Keep curve" to compare.
 // @ts-check
 
 window.CodeStudyTools = window.CodeStudyTools ?? {};
@@ -11,7 +11,7 @@ window.CodeStudyTools.plot = (/** @type {HTMLElement} */ root, /** @type {any} *
   const PALETTE = ["--cs-solid", "#f59e0b", "#38bdf8", "#f43f5e", "#a3e635", "#e879f9"];
   const spec = tool.spec;
   root.innerHTML = `
-<p class="warn">A simulation: these curves come from a JavaScript port the AI wrote, not your code. <a href="#" class="cite"></a></p>
+<p class="warn">${tool.spec.sim ? "Computed from your own code by CodeStudy's simulator, with its language's rules (not compiled)." : "A simulation: these curves come from a JavaScript port the AI wrote, not your code."} <a href="#" class="cite"></a></p>
 <div class="layout">
   <aside><h4>Suggested plots</h4><div class="suggestions"></div></aside>
   <div>
@@ -27,13 +27,15 @@ window.CodeStudyTools.plot = (/** @type {HTMLElement} */ root, /** @type {any} *
     </div>
   </div>
 </div>
-<details><summary>What the port simplifies</summary><ul class="notes"></ul></details>
-<details><summary>The port (JavaScript, written by the AI)</summary><pre class="port"></pre></details>`;
+<details class="simplified"><summary>What ${tool.spec.sim ? "the simulation" : "the port"} simplifies</summary><ul class="notes"></ul></details>
+<details><summary>${tool.spec.sim ? "The setup around your code (written by the AI)" : "The port (JavaScript, written by the AI)"}</summary><pre class="port"></pre></details>`;
   const q = (/** @type {string} */ sel) => /** @type {any} */ (root.querySelector(sel));
 
   /** @type {any} */ let plot;
   /** @type {Record<string, any>} */ const values = {};
-  const port = window.CodeStudyPort.create(spec.code, 3000);
+  const port = spec.sim
+    ? { compute: async (/** @type {any[]} */ sets) => window.CodeStudySim.simulateMany(spec.sim, sets, 3000) }
+    : window.CodeStudyPort.create(spec.code, 3000);
   /** @type {{label: string, color: string, points: number[][], dashed?: boolean}[]} */ let series = [];
   /** @type {typeof series} */ let kept = [];
   /** @type {number | undefined} */ let crosshair;
@@ -121,9 +123,9 @@ window.CodeStudyTools.plot = (/** @type {HTMLElement} */ root, /** @type {any} *
   const cite = q("a.cite");
   cite.textContent = `original: ${tool.link}`;
   cite.dataset.open = tool.link;
-  q(".port").textContent = spec.code;
+  q(".port").textContent = spec.sim ? spec.sim.setup : spec.code;
   q(".notes").replaceChildren(...spec.notes.map((/** @type {string} */ n) => el("li", { textContent: n })));
-  q("details").hidden = !spec.notes.length;
+  q(".simplified").hidden = !spec.notes.length;
   for (const i of spec.inputs) values[i.name] = i.default;
   q(".suggestions").replaceChildren(
     ...spec.plots.map((/** @type {any} */ p) => {

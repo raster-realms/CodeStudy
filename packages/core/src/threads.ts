@@ -89,6 +89,59 @@ export function visibleThreads(review: Review): Thread[] {
   return review.threads.filter((t) => visibleComments(t).length > 0);
 }
 
+/** AI suggestions waiting for a human to accept or dismiss them. */
 export function pendingSuggestions(review: Review): number {
-  return review.threads.reduce((n, t) => n + t.comments.filter((c) => c.status === "suggested").length, 0);
+  return review.threads.reduce((n, t) => n + t.comments.filter((c) => c.status === "suggested" && !c.edit).length, 0);
+}
+
+/** Edit suggestions waiting to be approved or dismissed. */
+export function pendingEdits(review: Review): number {
+  return review.threads.reduce((n, t) => n + t.comments.filter((c) => c.status === "suggested" && c.edit).length, 0);
+}
+
+/** Approve an edit suggestion, or take the approval back, for one person. Others' approvals don't change. */
+export function setApproved(review: Review, threadId: string, commentId: string, user: string, approved: boolean): void {
+  const comment = findThread(review, threadId).comments.find((c) => c.id === commentId);
+  if (!comment) throw new Error(`Comment ${commentId} not found`);
+  const others = (comment.approvedBy ?? []).filter((u) => u !== user);
+  comment.approvedBy = approved ? [...others, user] : others;
+  if (!comment.approvedBy.length) delete comment.approvedBy;
+}
+
+/** The anchor path of review-level conversations: about the review as a whole, not a file. */
+export const REVIEW_LEVEL = "";
+
+/** A conversation about the review as a whole: a question thread with no file or lines. */
+export function addConversation(review: Review, comment: Comment, topic?: string): Thread {
+  const thread: Thread = {
+    id: id("t"),
+    anchor: { path: REVIEW_LEVEL, revision: "", startLine: 0, endLine: 0, contextHash: "" },
+    severity: "question",
+    resolved: false,
+    comments: [comment],
+    ...(topic && { topic }),
+  };
+  review.threads.push(thread);
+  return thread;
+}
+
+/** The review's review-level conversations, oldest first. */
+export function reviewConversations(review: Review): Thread[] {
+  return review.threads.filter((t) => t.anchor.path === REVIEW_LEVEL);
+}
+
+/** What an AI review of a whole review, or of one of its files, is kept under (Thread.topic). */
+export const reviewTopic = (path?: string) => (path ? `review:${path}` : "review");
+
+/** The latest saved AI review of a file (or of the whole review), if there is one. */
+export function findReviewConversation(review: Review, path?: string): Thread | undefined {
+  return reviewConversations(review)
+    .filter((t) => {
+      const shown = visibleComments(t);
+      if (!shown.length) return false;
+      // Saved before threads had a topic: the first message says what was reviewed.
+      const first = t.comments[0].body;
+      return t.topic ? t.topic === reviewTopic(path) : path ? first === `Review ${path}` : /^Review ".*"$/.test(first);
+    })
+    .at(-1);
 }

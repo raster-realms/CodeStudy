@@ -16,17 +16,15 @@ Everything is stored in your git repository. There is no server and no account, 
 - [7. Comments](#7-comments)
 - [8. Review with Claude](#8-review-with-claude)
 - [9. Explain with Claude](#9-explain-with-claude)
-- [10. Why is this line like this?](#10-why-is-this-line-like-this)
-- [11. Blame](#11-blame)
-- [12. Ask Claude about a review](#12-ask-claude-about-a-review)
-- [13. The notebook](#13-the-notebook)
-- [14. Sharing reviews with your team](#14-sharing-reviews-with-your-team)
-- [15. Using CodeStudy from your own Claude chat (MCP)](#15-using-codestudy-from-your-own-claude-chat-mcp)
-- [16. Settings](#16-settings)
-- [17. Every command and where to find it](#17-every-command-and-where-to-find-it)
-- [18. What Claude can and can't do](#18-what-claude-can-and-cant-do)
-- [19. Troubleshooting](#19-troubleshooting)
-- [20. Limitations](#20-limitations)
+- [10. Ask Claude about a review](#10-ask-claude-about-a-review)
+- [11. The notebook](#11-the-notebook)
+- [12. Sharing reviews with your team](#12-sharing-reviews-with-your-team)
+- [13. Using CodeStudy from your own Claude chat (MCP)](#13-using-codestudy-from-your-own-claude-chat-mcp)
+- [14. Settings](#14-settings)
+- [15. Every command and where to find it](#15-every-command-and-where-to-find-it)
+- [16. What Claude can and can't do](#16-what-claude-can-and-cant-do)
+- [17. Troubleshooting](#17-troubleshooting)
+- [18. Limitations](#18-limitations)
 
 ---
 
@@ -60,7 +58,7 @@ npm run package -w codestudy      # writes packages/vscode/codestudy.vsix
 
 ## 2. Set up Claude
 
-Reviews, comments, diffs and blame work without Claude. The Claude buttons need **Claude Code**, Anthropic's
+Reviews, comments and diffs work without Claude. The Claude buttons need **Claude Code**, Anthropic's
 command-line tool, installed and signed in on your computer. CodeStudy runs it in the background; it uses your own
 Claude account and plan.
 
@@ -141,8 +139,8 @@ Click the CodeStudy icon in the activity bar.
 | Button | Does |
 |---|---|
 | ＋ New Review… | Choose Branch, Commit or File history |
-| ✨ Review with Claude | Pick a review and have Claude review it |
 | ⟳ Refresh | Reload the list (it also refreshes by itself when reviews change) |
+| View as List / View as Tree | Show a review's files in their folders (the default) or as one list of paths |
 
 **Review rows** show the title, then the id, state, number of commits and how many AI suggestions are waiting. The
 icon tells you where the review stands:
@@ -166,6 +164,10 @@ the files you still have to look at stay on top. The review row shows your progr
 Reviewed** (on the file, or on the whole Reviewed folder) brings files back. Marks are personal: they're stored per git
 user name, so they don't change anyone else's view. Select several files to mark them together.
 
+**Files in folders.** A review's files show in their folders, like the Explorer; a chain of folders with nothing else
+in them shows as one row (`src/core`). Mark as Reviewed and Reset Change Reviews on a folder act on every file in it.
+To see full paths in one list instead, use **View as List** in the title bar (setting `codestudy.files.viewAs`).
+
 ### Tracking and the trash
 
 Hover a review row for two more buttons, also in its right-click menu:
@@ -173,14 +175,17 @@ Hover a review row for two more buttons, also in its right-click menu:
 | Button | Does |
 |---|---|
 | 📌 Track / Stop Tracking | Pins the review into a **Tracking** group at the top of the list |
+| 🗄 Archive | Moves it into a collapsed **Archive** group, out of the way but kept (Move Out of Archive brings it back) |
 | 🗑 Move to Trash | Moves it into a collapsed **Trash** group at the bottom |
 
-The sidebar works like a mailbox: four folders, always shown, each with its count: **📌 Tracking**, **📋 Reviews**,
-**📚 Study sessions** and **🗑 Trash**.
+Right-click a review for **✏️ Rename…** too.
+
+The sidebar works like a mailbox: five folders, always shown, each with its count: **📌 Tracking**, **📋 Reviews**,
+**📚 Study sessions**, **🗄 Archive** and **🗑 Trash**. Study sessions can be archived too (right-click → **Archive**).
 
 **Study sessions:** every finished AI answer is saved automatically as a Markdown file and kept until you delete it
-from the Trash. Answers about a review (**Review with Claude**, **Review This File**, **Ask about This Review**) are
-listed inside that review, in its **💬 Questions & AI reviews** folder; answers about code (Explain, Examples &
+from the Trash. Questions about a review aren't study sessions: they're kept in the review itself (see
+[Ask Claude about a review](#10-ask-claude-about-a-review)); answers about code (Explain, Examples &
 Playground, Plot, Why) are listed under **📚 Study sessions**. If a review is deleted, its answers move to Study
 sessions. Click one to reopen the notebook with every cell, its diagrams, formulas, live Playgrounds and Plotters
 and token usage, without running the AI again, and keep asking. Right-click: **Rename**,
@@ -190,6 +195,7 @@ Location** decides where the files live: `.codestudy/sessions/` in the repositor
 
 - **Tracking is personal.** It's stored per git user name (`git config user.name`), so pinning a review doesn't
   change anyone else's list.
+- **The archive is personal**, like tracking: archiving a review moves it only in your list.
 - **The trash is shared.** A review in the trash is in the trash for everyone who fetches it. It keeps all its
   comments, and the Claude commands skip it.
 
@@ -217,10 +223,40 @@ commit on the second branch that isn't on the first, compared against their merg
 
 **Commit.** Choose a commit from the recent history. The review covers that one commit.
 
+**Uncommitted changes.** Reviews what you haven't committed yet: staged, unstaged and new (untracked) files, as they
+are at that moment (files in `.gitignore` are left out). CodeStudy records them as a snapshot commit on top of HEAD
+without touching your branch, your staged changes or your files, so you can keep editing. The snapshot is kept with the review, and Sync shares it with the review.
+
+**Updating it.** Kept working since? Click **⟳ Update** on the review's row (or right-click it). The changes as they are
+now become the review's next **revision**, and a **Revisions** section appears at the top of the review. Click a row in
+it to choose what the files below show:
+
+- **All changes** (the default): everything, from before the first revision to the last one.
+- **Revision 1**: the original changes, as when you created the review.
+- **Revision 2**, 3…: only what changed since the revision before.
+
+Mark changes as reviewed in **All changes**. After an update, changes that are still the same stay marked; a file that
+changed again goes back to the files to review, with only its new changes open. Comments move along with their lines.
+Commits you made in between (or pulled) are part of the new revision too.
+
+With submodules, **Uncommitted changes** first offers **Everything**: one review with the uncommitted changes of the
+repository and all its checked-out submodules (nested ones too), each submodule's files under its folder
+(`engine/src/renderer.cpp`). Diffs, change marks, comments, Claude and edit suggestions work across all of them;
+approving an edit to `engine/…` changes the file inside the `engine` submodule. Only the changed files of a
+submodule are copied into the review (its other files aren't part of the snapshot), and changes to which commit a
+submodule points at aren't shown. You can also pick one repository to review only its changes.
+
 **File history.** Open the file first, then run **Create Review from File History**. The review covers every commit
 that touched the file, following renames.
 
 The new review appears in the sidebar, titled automatically (for example `feature/drift → main`).
+
+**Submodules.** If the repository has submodules (checked out, nested ones included), **Commit** and **Branch** first
+ask which repository: the workspace repository or a submodule. **File history** uses the repository the open file
+belongs to. A submodule's reviews are stored in that submodule's git, so the sidebar shows one repository at a time:
+its name appears in the sidebar header, and the submodule button in the title bar (**Switch Repository…**) changes it.
+Creating a review in a submodule switches to it. While a submodule is shown, diffs, comments, Review with Claude and
+Ask work inside it; study sessions stay in the workspace repository's `.codestudy/sessions`.
 
 > Reviews of very large branches (hundreds of files) work, but they're hard to read and too big for Claude to review
 > in one go. Prefer smaller branches, or review the files that matter one by one (see
@@ -233,6 +269,42 @@ The tab title shows both short commit ids.
 
 These diff documents are read-only snapshots of the files at those commits, served straight from git. They don't
 change when you edit your working tree.
+
+### Reviewing change by change
+
+Each change in a file's diff (a run of removed and added lines) can be marked as reviewed on its own:
+
+- **Hover** a change and click **✓ Mark change as reviewed** (or **Mark all changes in this file**).
+- **Select** lines of one or more changes (several selections work too), then right-click → **✅ Mark Selected Changes
+  as Reviewed**, the ✓ button in the diff's title bar, or `Alt+R`.
+
+A reviewed change stops being highlighted: it no longer shows as a difference. Its lines keep a green ✓ in the gutter;
+hover them for **Mark as not reviewed**, or select them and use **↩ Mark Selected Changes as Not Reviewed**
+(`Alt+Shift+R`). The file row shows how many changes you've reviewed (`✓ 2 changes`), and once every change of a file
+is reviewed the file moves to **✓ Reviewed**. To start a file over, right-click it (or a folder, or several files) in
+the sidebar → **↺ Reset Change Reviews**: its change marks and its reviewed mark are cleared. Like file marks, change
+marks are personal.
+
+**Several reviewers.** Everyone who works on the repository can review: each person's file marks, change marks and
+approvals are stored under their git user name, side by side. A change only teammates have reviewed shows a grey ✓
+in the gutter; hover any change to see **who reviewed it**. File rows show who marked the file as reviewed
+(`👥 ann, bob`), and a review's tooltip lists each reviewer's progress. Share reviews as described in
+[Sharing reviews with your team](#12-sharing-reviews-with-your-team).
+
+Change marks apply to a file's main diff (base → last commit), not to Compare Revisions….
+
+### Suggesting edits (uncommitted changes)
+
+In a review of **uncommitted changes**, the right side of a diff can be edited. Change the code there and save
+(`Ctrl+S`): each edit becomes an **✏️ Edit suggestion**, a comment on those lines showing the edit as a diff, and the
+right side goes back to the snapshot. Your working-tree files aren't touched yet.
+
+Edit suggestions are approved per person: **👍 Approve** adds your approval (click again to withdraw it), and the
+suggestion's label lists everyone who approved. Approving doesn't change any file. **📝 Apply to My Files** writes the
+edit into the file in *your* working tree (also if it's open with unsaved changes), marks it applied by you and
+resolves the thread; usually the person whose uncommitted changes these are applies it once enough people approved.
+**Dismiss** drops a suggestion. If the lines the edit replaces have changed in your working tree since, CodeStudy says
+so and changes nothing. The review row shows how many edits haven't been applied yet.
 
 **Compare Revisions…** (hover a file row) lets you pick any two points in the review: the base or any of its
 commits. Use it to see what one commit in the middle of a branch did to a file.
@@ -272,7 +344,7 @@ writes the review summary.
 
 **What Claude does:**
 1. Reads the review (`get_review`) and the diff of each changed file (`get_diff`).
-2. Reads surrounding code and history where it helps (`get_file`, `get_blame`, `get_commit`, and Read/Grep on your
+2. Reads surrounding code and history where it helps (`get_file`, `get_commit`, and Read/Grep on your
    working tree).
 3. Leaves comments only for real issues: bugs as 🐞 Defect, risky or unclear code as ❓ Question or 📝 Note. No style
    nitpicks.
@@ -312,7 +384,7 @@ like, until it finds a method header (`name(…)`) or a `class`/`struct` header.
 
 **The answer is a notebook.** The code is pinned to it, and the first cell is a short 💬 Chat answer: one line, then
 a few points linked to the code. You carry on by asking the next cell, of whichever type you want (see
-[The notebook](#13-the-notebook)): Math, Pseudocode, Diagram, Where used, Playground or Plot. Each cell is a separate
+[The notebook](#11-the-notebook)): Math, Pseudocode, Diagram, Where used, Playground or Plot. Each cell is a separate
 Claude run, so you only wait for (and spend on) what you ask for.
 
 Very large classes (over about 12,000 characters) aren't pasted into the prompt; Claude is told the line range and
@@ -320,52 +392,58 @@ reads it itself.
 
 ### Examples & Playground: step through worked examples
 
-Ask a **🧪 Playground** cell in a notebook, or right-click inside a method → **Examples & Playground with Claude**.
+Ask a **🧪 Playground** cell in a notebook, or run **Examples & Playground with Claude** from the command palette.
 
-Claude writes a small JavaScript copy ("port") of the code that records each step it takes, plus 3 to 5 worked
-examples. It appears in the notebook as a cell of its own, live:
+CodeStudy runs **your own code**, in a simulator that follows its language's rules, and records each step. Claude only
+writes the few lines around it: how to call the code, worked examples, and what the functions it calls return. It appears in the notebook as a cell of its
+own, live:
 
-- **Examples** as cards: typical, edge and failure cases, each with what it shows and the expected result. Click one
+- **Examples** as cards: typical, edge and failure cases, each with what it shows and the result it gave. Click one
   to load it (the first is loaded for you).
 - **Inputs:** sliders for numbers, checkboxes for true/false, dropdowns for choices, with realistic ranges from the
   code. Change any of them; the outputs and the steps update at once.
 - **Outputs** of the current run.
 - **Step through, in your editor:** stepping happens in your real source file, like a debugger. The current line is
   highlighted with an arrow in the gutter, and each line that has run shows the values it set (`d = 4000`) faintly
-  after it. The file opens beside the answer if it isn't open. If the file was renamed, or its lines changed since
-  the Playground was made, stepping opens a read-only copy of the code as it was explained ("… (as explained)"),
-  so the lines still match. The buttons are icons, in the order and colours of VS Code's debug toolbar (hover one for
-  its name):
+  after it. The file opens beside the answer if it isn't open. If lines were
+  added or removed above the code since, stepping still finds it. If the code itself changed, the steps show only in
+  the notebook: run the Playground again to step through it as it is now. There are three buttons, and a slider:
 
   | Button | Key | What it does |
   |---|---|---|
-  | **Continue** | F5 | runs to the last step |
-  | **Run to Cursor** | | runs to the line your cursor is on in the editor |
-  | **Step Over** | F10, F11 or → | the next step; a call is one step |
-  | **Step Back** | ← | one step back |
-  | **Restart** | Ctrl+Shift+F5 | back to the first step |
-  | **Stop** | Shift+F5 or Esc | stops stepping and clears the editor |
+  | **Back** | ← | one step back |
+  | **Step** | F10 or → | the next line |
+  | **Stop** | Esc | stops stepping and clears the editor |
 
-  Or drag the step slider.
+  The keys work while the pointer or focus is in the Playground (VS Code may keep F10 for its own debugger).
+  As in a debugger, the highlighted line is the one about to run. The Playground shows what it **works out to**
+  (`arr[0] > key → 5 > 2 → true`), the **variables** at that point (those that just changed highlighted), and a
+  **warning** where the language does something easy to miss: an integer division that drops the remainder, an overflow,
+  a variable read before it's set, a method that isn't `virtual`.
+- **What the calls return.** Only the code you picked is stepped through. The repository functions it calls aren't
+  entered or run: each returns the value Claude suggested for these examples, and the list shows which. Operators,
+  constructors, simple getters and the standard library do run.
+- **What the simulation simplifies**, and **the setup around your code**: the lines Claude wrote, so you can check them.
 
-  The keys work while the pointer or focus is in the Playground (VS Code may keep F10 and F11 for its own debugger).
-  The Playground shows a **note** on what the step did and the **variables** so far (those this step changed
-  highlighted). The copy traces only the lines of the code you asked about: a call to another function is one step,
-  with its result. (Stepping into calls may come back later.)
-- **What the port simplifies** and **the port's source**, with a link to the original code, so you can check they
-  match.
+**What runs is your source text.** Types, functions, constants and macros it uses are found in your repository by name
+and loaded, so `vec3` is your `vec3`. If the setup doesn't run, Claude gets the exact error once and corrects it. Things
+that can't run here (engine calls, files, the screen) get a small stand-in, listed under "What the simulation
+simplifies".
 
-**It's a simulation.** The panel runs Claude's copy, not your code. Claude is told the file's language (from its
-extension) and how the copy must behave to match it: integer division that truncates, ints that wrap, 32-bit floats,
-structs copied by value, Python's floor division, and so on. Pure, math-like code (physics, interpolation,
-scoring, steering) ports well. Where the code depends on things a copy can't have (engine calls, global game state),
-Claude turns them into inputs with sensible defaults and lists them under "What the port simplifies".
+**Each language keeps its rules:** C and C++ (references, pointers, templates, virtual calls, integer sizes, 32-bit
+floats, macros), C#, Java, JavaScript and TypeScript, and shader code run as they are. Python, Go, Rust, Kotlin, Swift, Lua
+and GDScript are first translated line by line by Claude, and then run with their own rules (Python's floor division,
+Go's copied structs); the steps still point at your lines.
 
-**It's safe.** The copy runs in a sealed-off worker: it can't reach VS Code, your files or the network. If one run
-takes longer than a second (for example an endless loop), it's stopped and the panel says so; change an input to
-try again.
+**It's not a compiler.** The simulator covers the language and the common part of the standard library, not threads,
+files or inline assembly. When it meets something it doesn't know, it says so instead of guessing. Undefined behaviour
+(reading past an array, a null pointer) stops the run and is named. Only the first 1,500 steps are kept.
 
-If the code can't be run like this (nothing an input would change), Claude says why instead of opening the panel.
+**It's safe.** Nothing is compiled or started on your computer. A run that takes longer than a second (an endless loop)
+is stopped and the panel says so.
+
+If the code can't be run like this (nothing an input would change), Claude says why instead.
+Playgrounds saved before 0.3 ran a JavaScript copy by Claude; they still open and work as they did.
 A saved study session keeps the Playground: reopen it and it works again, without asking Claude. An export lists the
 examples instead.
 
@@ -373,7 +451,7 @@ examples instead.
 
 Right-click inside a method → **📈 Plot with Claude**, or ask a **📈 Plot** cell in a notebook.
 
-Claude looks at the code and **suggests 2 to 5 plots worth seeing**, each with a one-line reason ("shows the peak and
+Claude looks at the code and **suggests 2 to 4 plots worth seeing**, each with a one-line reason ("shows the peak and
 the slide-off after it"). The Plotter appears in the notebook as a cell of its own:
 
 - **Suggested plots** on the left. Nothing is drawn until you pick one; click one to draw it.
@@ -384,7 +462,7 @@ the slide-off after it"). The Plotter appears in the notebook as a cell of its o
 - **📌 Keep curve** freezes the current curves (dashed) so you can compare after moving a slider; **Clear kept**
   removes them.
 
-It uses the same kind of sealed-off JavaScript copy as the Playground, with the same caveats.
+The curves come from your own code, run by the same simulator as the Playground, with the same limits.
 
 ### They stay live while you keep exploring
 
@@ -408,35 +486,29 @@ Select some code first and every next cell works on that code. With nothing sele
 class its answer is about, and that's pinned to the notebook for the next cells. With a local model the command is
 **💬 Ask AI…**.
 
-## 10. Why is this line like this?
+## 10. Ask Claude about a review
 
-Right-click a line → **Why Is This Line Like This?**
+Questions about a review are kept **in the review**, as comments, so everyone who syncs the review sees them.
 
-Claude blames the line, reads the commit that last changed it, follows it further back if that commit only moved or
-reformatted it, and reads any CodeStudy review comments on those commits. The answer has a **Short answer**, the
-**History** (each relevant commit with its author, date and reason) and any **Related review discussion**.
+**About the review as a whole.** Right-click a review row → **Ask Claude about This Review**, then type any question
+("Which of these changes could break save games?", "Summarise what commit 3 did"). Claude answers in a notebook
+while it works; the question and answer are saved as a **conversation** in the review's **💬 Conversations** folder
+(Review with Claude and Review This File keep their summaries there too). Click a conversation to open it as a
+notebook again, without running Claude, and type into its input box to continue it: your questions and the answers are
+added to the same conversation. Hover it for **✨ Ask a Follow-up** (opens it and asks) and **💬 Reply** (a reply of your
+own, for teammates). Replies added elsewhere show up in the open notebook.
 
-In a normal file the line is blamed at `HEAD`, so uncommitted edits aren't part of the history. In a review diff,
-it's blamed at that diff's commit.
+**Reviewing the same thing twice.** Review This File (or Review with Claude) on something Claude reviewed before opens
+that saved conversation instead of starting over. Choose **Review Again** in the message to have Claude read the diff
+afresh, in the same conversation.
 
-## 11. Blame
+**About specific lines.** In a review diff, select the lines (or put the cursor on one), right-click → **💬 Ask about
+These Lines**. The question becomes a ❓ comment thread on those lines with Claude's answer as a reply, visible to
+everyone in the diff. The ✨ button on the thread asks a follow-up; reply in the thread like any comment.
 
-Right-click a line → **Blame This Line**. A message shows the commit, author, date and commit subject, and whether
-that commit was covered by a CodeStudy review (and which one). It has two buttons:
+Answers saved before this version stay listed in the review's **Questions & AI reviews** folder.
 
-- **Ask Claude Why**: runs [Why is this line like this?](#10-why-is-this-line-like-this) on the same line.
-- **Copy Commit**: copies the full commit id.
-
-Blame follows lines that were moved or copied between files (`git blame -M -C`). In a review diff, it blames at
-that diff's commit.
-
-## 12. Ask Claude about a review
-
-Right-click a review row → **Ask Claude about This Review**, then type any question ("Which of these changes could
-break save games?", "Summarise what commit 3 did"). Claude reads what it needs with the CodeStudy tools and answers
-in a notebook, where you can keep asking. It doesn't leave comments.
-
-## 13. The notebook
+## 11. The notebook
 
 Every Claude command opens a notebook beside your code, with a sparkle on its tab. Like Mathematica's, it's a list
 of cells: **In [n]** a question and its type, **Out [n]** the answer.
@@ -487,8 +559,9 @@ If the AI's answer isn't in that form, it's kept as text, so nothing is lost.
 - **Length** slider: Brief, Short, Normal or Detailed. It sets how long the *next* answers are, and it's the same as
   the **Response Length** setting. Brief is the default; shorter answers are also cheaper.
 - **Σ Tokens:** how many tokens this notebook's runs used, and what that would cost at API prices. Click it for one
-  row per cell: input tokens, how much of the input came from the prompt cache, output tokens and cost. Most of the
-  input is Claude Code's own instructions and tool list (roughly 40,000 tokens per run), mostly served from the cache.
+  row per cell: input tokens, how much of the input came from the prompt cache, output tokens and cost. Each
+  round trip sends about 6,000 input tokens plus the code and what was read before, partly from the cache; a Playground
+  or Plot that starts a notebook takes one of about 3,000.
   On a Claude subscription the cost isn't billed; it counts toward your plan's limits.
 - **Close-up view:** click any diagram or display formula to open it full screen. Zoom with the mouse wheel or
   **+** / **−**, drag to pan, **Fit** (or `0`) to reset, **✕** (or `Esc`) to close.
@@ -507,10 +580,20 @@ If the AI's answer isn't in that form, it's kept as text, so nothing is lost.
 
 Each command opens its own notebook, so you can keep several open side by side.
 
-## 14. Sharing reviews with your team
+## 12. Sharing reviews with your team
 
-Reviews are git refs, so they travel with push and fetch, but a plain `git push`/`git clone` doesn't include them.
-Push and fetch them explicitly:
+Reviews are git refs in the repository (`refs/codestudy/reviews/*`), next to branches but not on any branch: pushing
+or merging a branch doesn't move its reviews. Everyone who can push to the repository can take part.
+
+**⇅ Sync Reviews with Team** (title bar) fetches everyone's reviews, merges them with yours and pushes the result.
+**Fetch Reviews from Team** (title bar `…` menu) only fetches and merges. Merging keeps everyone's work: each person's
+reviewed files and changes, tracking, archive and approvals merge item by item (a mark someone removed stays
+removed), comments, replies and conversations are joined, and for single values (title, state, a thread's resolved
+state) the side that changed them wins, or the more recent one if both did. If someone pushed in between, Sync says
+so: sync again. It uses `origin` (setting **CodeStudy › Sharing › Remote** to pick another). The commits a review is
+about must be pushed too (push the branch), or teammates can't open its diffs.
+
+The same with git directly (fetching this way replaces your copies instead of merging):
 
 ```bash
 git push origin "refs/codestudy/reviews/*:refs/codestudy/reviews/*"
@@ -525,8 +608,7 @@ git config --add remote.origin.fetch "+refs/codestudy/reviews/*:refs/codestudy/r
 
 The sidebar picks up fetched reviews by itself.
 
-> Fetching replaces your local copy of a review with the remote one. If two people changed the same review without
-> pushing in between, the last fetch wins. Merging reviews isn't supported yet.
+> Deleting a review permanently removes only your copy; Sync brings it back while the remote still has it.
 
 To look at a review's raw data:
 
@@ -536,7 +618,7 @@ git show refs/codestudy/reviews/<id>:review.json
 git log refs/codestudy/reviews/<id>          # the review's own history
 ```
 
-## 15. Using CodeStudy from your own Claude chat (MCP)
+## 13. Using CodeStudy from your own Claude chat (MCP)
 
 The buttons are the easy way. You can also give any Claude Code session (or Claude Desktop) the CodeStudy tools, and
 talk to Claude about your reviews in your own chat.
@@ -571,7 +653,6 @@ Then ask things like "list the CodeStudy reviews", "review CodeStudy review cr-1
 | `get_review` | One review: target, base, commits, files, comment threads |
 | `get_diff` | Unified diff of one file in a review (or between two revisions) |
 | `get_file` | A file's full content at any revision |
-| `get_blame` | Blame for a line range at a revision, with the reviews that covered each commit |
 | `get_commit` | A commit's message, changed files and patch, plus the summaries and threads of reviews that covered it |
 | `add_comment` | Add a comment on a line range; it's stored as an AI suggestion |
 | `set_review_summary` | Set a review's markdown summary |
@@ -581,7 +662,7 @@ Then ask things like "list the CodeStudy reviews", "review CodeStudy review cr-1
 CodeStudy is free for everyone, for personal and commercial use, under the MIT License (`LICENSE` in the
 repository). There's nothing to buy, no licence key, and nothing locked.
 
-## 16. Settings
+## 14. Settings
 
 Open **Settings** and search for `CodeStudy`.
 
@@ -595,42 +676,49 @@ Open **Settings** and search for `CodeStudy`.
 | `codestudy.claudePath` | `claude` | The Claude Code program to run. Use a full path if `claude` isn't on your PATH |
 | `codestudy.claudeModel` | *(empty)* | The model for CodeStudy's Claude runs, passed as `--model`. Empty uses your Claude Code default. Set a faster model for quick explanations or a stronger one for reviews |
 
-## 17. Every command and where to find it
+## 15. Every command and where to find it
 
 | Command | Sidebar | Editor right-click | Title bars | Comment UI |
 |---|---|---|---|---|
 | New Review… | ＋ title | | | |
-| Create Review from Commit / Branch Range / File History | ＋ title (New Review…) | | | |
-| Review with Claude | ✨ title, ✨ review row, right-click | in review diffs | | |
+| Create Review from Commit / Branch Range / Uncommitted Changes / File History | ＋ title (New Review…) | | | |
+| Review with Claude | ✨ review row, right-click | in review diffs | | |
 | Review This File with Claude | ✨ file row, right-click | in review diffs | ✨ review diff | |
 | Ask Claude about This Review | review right-click | | | |
-| Explain with Claude | | ✓ | ✨ editor | |
+| Explain with Claude | | | ✨ editor | |
 | Explain This Method / Class / Line with Claude | | ✓ | | |
-| Examples & Playground with Claude, Plot with Claude | | ✓ | | |
+| Examples & Playground with Claude, Plot with Claude | 🧪 📈 cells in a notebook | | | |
+| Update (a review of uncommitted changes) | ⟳ review row, Revisions row, right-click | | | |
 | Mark as Reviewed / Not Reviewed | ✅ file row, right-click | | | |
-| Why Is This Line Like This? | | ✓ | | |
-| Blame This Line | | ✓ | | |
 | Compare Revisions… | file row, right-click | | | |
+| Mark Selected Changes as Reviewed / Not Reviewed | | in review diffs | ✓ review diff | |
+| Reset Change Reviews | file / folder row, right-click | | | |
+| Approve / Withdraw My Approval, Apply to My Files | | | | on edit suggestions |
 | Refresh | ⟳ title | | | |
+| Sync Reviews with Team / Fetch Reviews from Team | ⇅ title, title `…` menu | | | |
+| Rename…, Archive / Move Out of Archive | review row right-click; 🗄 on review and session rows | | | |
+| Ask about These Lines | | in review diffs | | |
+| Ask a Follow-up, Reply | conversation rows | | | ✨ thread header |
+| Switch Repository (Submodules)… | submodule icon in title (only with submodules) | | | |
 | Track / Stop Tracking, Move to Trash | 📌 🗑 review row, right-click | | | |
 | Restore from Trash, Delete Permanently | ↺ ✕ review row in Trash, right-click | | | |
 | Empty Trash | Trash group | | | |
 | Add Comment, Reply | | | | ✓ |
 | Change Type, Resolve, Reopen | | | | thread header |
-| Accept / Dismiss Suggestion | | | | on Claude's comments |
+| Accept / Dismiss Suggestion | | | | on Claude's comments and edit suggestions |
 
 All of them are also in the command palette under **CodeStudy:**, except the comment actions, which need a thread.
 
 VS Code doesn't draw command icons in right-click menus, so CodeStudy's commands carry an emoji in their names
-instead (💡 Explain, 🧪 Examples & Playground, 📈 Plot, 👤 Blame, 🗑 Move to Trash…). The same names show in the command palette.
+instead (💡 Explain, 🧪 Examples & Playground, 📈 Plot, 🗑 Move to Trash…). The same names show in the command palette.
 
-## 18. What Claude can and can't do
+## 16. What Claude can and can't do
 
 CodeStudy runs Claude Code with a fixed, limited set of tools:
 
 | Allowed | Not allowed |
 |---|---|
-| The CodeStudy tools (reviews, diffs, files at any revision, blame, commits, add comment, set summary) | Running commands (Bash) |
+| The CodeStudy tools (reviews, diffs, files at any revision, commits, add comment, set summary) | Running commands (Bash) |
 | Read, Grep and Glob on your working tree | Editing or writing files |
 | | Web fetch and web search |
 
@@ -644,7 +732,7 @@ directly. CodeStudy itself has no server and sends nothing anywhere.
 Claude is told to get facts from the tools, never to invent call sites or history, and to say when it couldn't
 verify something. Still, treat its answers like a colleague's: usually right, worth checking when it matters.
 
-## 19. Troubleshooting
+## 17. Troubleshooting
 
 **I don't see the CodeStudy icon.** Check the extension is installed (`code --list-extensions | findstr codestudy`
 on Windows, `grep` elsewhere), reload the window, and make sure the folder you opened is inside a git repository.
@@ -674,12 +762,13 @@ longest. Use **Stop**, or review one file at a time. A faster `codestudy.claudeM
 **A diagram doesn't draw.** The Mermaid code Claude wrote has an error. The cell still shows the diagram source; ask
 another Diagram cell, or ask for it in your own chat.
 
-## 20. Limitations
+## 18. Limitations
 
 - Comments stay on the line numbers of the revision they were written on; they don't follow the code into newer
   revisions yet.
 - Review states (draft, open, closed) and "read" marks are stored but have no buttons yet.
-- Fetching a review replaces your local copy (no merging of reviews changed in two places).
 - For renamed files, only the base side of a diff uses the old path.
 - Explanations aren't cached: asking again runs Claude again.
 - Example traces are written by Claude from reading the code, not recorded from a real run.
+- With submodules, the sidebar shows one repository's reviews at a time; review diffs left open from another
+  repository go blank after switching (reopen them from the sidebar).

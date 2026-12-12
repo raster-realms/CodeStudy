@@ -27,7 +27,7 @@ window.CodeStudyUi = (() => {
       else if (i.kind === "list") {
         // Not while the user types in it: that would move the caret.
         if (document.activeElement !== field) field.value = values[i.name].join(", ");
-      } else field.value = values[i.name];
+      } else if (document.activeElement !== field || i.kind !== "text") field.value = values[i.name];
       container.querySelector(`[data-for="${i.name}"]`).textContent = shown(i, values[i.name]);
     }
   }
@@ -56,6 +56,9 @@ window.CodeStudyUi = (() => {
           } else if (i.kind === "list") {
             field = el("input", { type: "text", className: "list", spellcheck: false, placeholder: "e.g. 5, 2, 4, 1" });
             field.addEventListener("input", () => onChange(i.name, parseList(field.value)));
+          } else if (i.kind === "text") {
+            field = el("input", { type: "text", className: "list", spellcheck: false });
+            field.addEventListener("input", () => onChange(i.name, field.value));
           } else if (i.kind === "boolean") {
             field = el("input", { type: "checkbox" });
             field.addEventListener("change", () => onChange(i.name, field.checked));

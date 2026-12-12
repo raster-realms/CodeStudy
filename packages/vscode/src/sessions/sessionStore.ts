@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
-import { getRepo } from "../repo.js";
+import { getMainRepo } from "../repo.js";
 import { formatSession, parseSession, sessionFileName, type Session, type SessionMeta } from "./sessionFile.js";
 
 export const LOCATION_SETTING = "codestudy.sessions.location";
@@ -38,7 +38,8 @@ export class SessionStore implements vscode.Disposable {
   async folder(): Promise<vscode.Uri | undefined> {
     const where = vscode.workspace.getConfiguration().get<string>(LOCATION_SETTING) ?? "repo";
     if (where === "private") return vscode.Uri.joinPath(this.context.storageUri ?? this.context.globalStorageUri, "sessions");
-    const repo = await getRepo();
+    // Always the workspace repository's folder, also while a submodule is active: sessions are notes about the workspace.
+    const repo = await getMainRepo();
     return repo ? vscode.Uri.joinPath(vscode.Uri.file(repo.root), ".codestudy", "sessions") : undefined;
   }
 

@@ -138,12 +138,11 @@ exports.run = async function run() {
   assert.match(answer.markdown, /^## In \[1\] · 💬 Chat: What does this code do\?\n\n\*\*Linear interpolation/);
   assert.ok(answer.proposals.math?.length && answer.proposals.plot?.length, "proposals for the next cells");
   const explainLog = lastLog();
-  assert.match(explainLog.prompt, /This cell is: Chat\./);
+  assert.match(explainLog.prompt, /^Chat question: /m);
   assert.match(explainLog.prompt, /`car\.ts:1-3`/);
   assert.match(explainLog.prompt, new RegExp(`at commit ${head.slice(0, 7)} \\(in review ${reviewId}\\)`));
   assert.match(explainLog.prompt, /return 2;/);
-  assert.match(explainLog.prompt, /at most 3 items in any list/, "brief by default");
-  assert.match(explainLog.prompt, /Length: brief\./, "the brief length rule by default");
+  assert.match(explainLog.prompt, /at most 3 items per list/, "brief by default");
   // The notebook is one Claude Code conversation: the first cell starts it under a new id.
   const conversation = explainLog.args[explainLog.args.indexOf("--session-id") + 1];
   assert.match(conversation ?? "", /^[0-9a-f-]{36}$/, "the first cell starts a conversation");
@@ -158,8 +157,8 @@ exports.run = async function run() {
   // and nothing is summarised or sent again.
   const mathLog = lastLog();
   assert.equal(mathLog.args[mathLog.args.indexOf("--resume") + 1], conversation, "the Math cell continues the conversation");
-  assert.match(mathLog.prompt, /^Next cell of the notebook: Math\.\nThe user asks: How is speed doubled\?\n\(Still about `car\.ts:1-3`/);
-  assert.doesNotMatch(mathLog.prompt, /Earlier cells|return 2;|"blocks": \[ \.\.\. \]/, "no summary, no code, no format again");
+  assert.match(mathLog.prompt, /^Math question: How is speed doubled\? \(about `car\.ts:1-3`/);
+  assert.doesNotMatch(mathLog.prompt, /Earlier cells|return 2;|"blocks":\[/, "no summary, no code, no format again");
   await vscode.commands.executeCommand("codestudy._cellRun", "uml", "Which classes are involved?");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.deepEqual(answer.cells.map((c) => c.type), ["chat", "math", "uml"]);
@@ -192,7 +191,7 @@ exports.run = async function run() {
   const retried = lastLog();
   assert.equal(answer.cells.at(-1).status, "done", "the lost conversation isn't shown as an error");
   assert.ok(retried.args.includes("--session-id") && !retried.args.includes("--resume"), "a new conversation");
-  assert.match(retried.prompt, /This cell is: Chat\.[\s\S]*Earlier cells[\s\S]*In \[1\] Chat/, "with the full prompt");
+  assert.match(retried.prompt, /Earlier cells[\s\S]*In \[1\] Chat[\s\S]*Chat question: /, "with the full prompt");
   assert.equal(answer.cells.at(-1).sent.continued, false);
   await vscode.commands.executeCommand("codestudy._cellDelete", answer.cells.length);
   console.log("ok - Pseudocode and Where used cells, cells deleted, prose kept, a lost conversation restarted");
@@ -220,12 +219,12 @@ exports.run = async function run() {
   fs.rmSync(outDir, { recursive: true, force: true });
   console.log("ok - export as Markdown, web page and SVG");
 
-  // 7b2. A Playground cell: the live tool in the cell (not the JSON); the first example loads, the port runs in its
-  //      worker and records steps to step through in the editor. Moving a control recomputes; a hanging port stops.
+  // 7b2. A Playground cell: the live tool in the cell (not the JSON); the first example loads, the repository's code runs in its
+  //      worker and records steps to step through in the editor. Moving a control recomputes; a endless loop stops.
   await vscode.commands.executeCommand("codestudy._cellRun", "playground", "Examples & Playground");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.deepEqual(answer.cells.at(-1).blocks, ["text", "tool"], "the Playground is drawn in its cell");
-  assert.doesNotMatch(answer.markdown, /```json/, "the spec isn't shown as JSON");
+  assert.doesNotMatch(JSON.stringify(answer.cells.at(-1).output), /function run/, "the setup isn't shown");
   const playground = () => vscode.commands.executeCommand("codestudy._playground");
   const outputIs = (n) => waitFor(async () => (await playground())?.outputs?.doubled === n, `doubled = ${n}`);
   await outputIs(20); // the first example, "Slow"
@@ -240,25 +239,32 @@ exports.run = async function run() {
   const editorStep = await vscode.commands.executeCommand("codestudy._playgroundEditorStep");
   assert.match(editorStep.editor ?? "", /\/car\.ts$/, `shown in car.ts: ${JSON.stringify(editorStep)}`);
   assert.ok(vscode.window.visibleTextEditors.some((e) => e.document.uri.path.endsWith("/car.ts")), "car.ts is visible");
-  // Debugger moves: Restart, Step Over, Step Back, Continue, Run to Cursor, Stop.
+  // The three buttons: Step, Back, Stop.
   const move = async (go, index, why) => {
     await vscode.commands.executeCommand("codestudy._playgroundMove", go);
     await waitFor(async () => (await playground())?.step === index, `${why} (step ${index + 1})`);
   };
-  await move("first", 0, "back to the start");
-  await move("over", 1, "Over goes to the next step");
+  // Lines added above: the step shows where the code is now, in the file itself.
+  {
+    const car = vscode.window.visibleTextEditors.find((e) => e.document.uri.path.endsWith("/car.ts"));
+    await car.edit((b) => b.insert(new vscode.Position(0, 0), "// new\n// lines\n"));
+    await vscode.commands.executeCommand("codestudy._playgroundStep", 1);
+    await waitFor(async () => /\/car\.ts$/.test((await vscode.commands.executeCommand("codestudy._playgroundEditorStep"))?.editor ?? ""), "stepping in the real file");
+    assert.ok(!vscode.workspace.textDocuments.some((d) => d.uri.scheme === "codestudy-step"), "no copy is opened");
+    await car.edit((b) => b.delete(new vscode.Range(0, 0, 2, 0)));
+    await car.document.save();
+  }
   await move("back", 0, "Back");
-  await move("last", 2, "Continue runs to the last step");
-  await move("over", 2, "Over stops at the last step");
-  const carEditor = vscode.window.visibleTextEditors.find((e) => e.document.uri.path.endsWith("/car.ts"));
-  carEditor.selection = new vscode.Selection(1, 0, 1, 0); // the cursor on line 2
-  await move("cursor", 1, "To cursor runs to line 2");
-  await move("stop", 1, "Stop keeps the step");
+  await move("back", 0, "Back stops at the first step");
+  await move("over", 1, "Step goes to the next step");
+  await move("over", 2, "Step again");
+  await move("over", 2, "Step stops at the last step");
+  await move("stop", 2, "Stop keeps the step");
   await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playgroundEditorStep")) === undefined, "Stop to clear the editor");
   await vscode.commands.executeCommand("codestudy._playgroundSet", "speed", 30);
   await outputIs(60);
   await vscode.commands.executeCommand("codestudy._playgroundSet", "hang", true);
-  await waitFor(async () => /took longer than 1s/.test((await playground())?.error ?? ""), "the hanging port to be stopped");
+  await waitFor(async () => /ran too long/.test((await playground())?.error ?? ""), "the endless loop to be stopped");
   await vscode.commands.executeCommand("codestudy._playgroundSet", "hang", false);
   await outputIs(60);
   console.log("ok - Examples & Playground: examples, stepping, live port, hang stopped");
@@ -271,12 +277,12 @@ exports.run = async function run() {
   await vscode.commands.executeCommand("codestudy._plotChoose", 0);
   await waitFor(async () => (await plotState())?.points === 120, "the first plot to draw");
   let pl = await plotState();
-  assert.deepEqual(pl.series, ["Doubled · Boost false", "Doubled · Boost true"]);
+  assert.deepEqual(pl.series, ["doubled · boost false", "doubled · boost true"]);
   await vscode.commands.executeCommand("codestudy._plotChoose", 1);
   await waitFor(async () => (await plotState())?.plot === "Both outputs against speed", "the second plot");
   await waitFor(async () => (await plotState())?.series?.length === 2, "two curves");
   pl = await plotState();
-  assert.deepEqual(pl.series, ["Doubled", "Squared"]);
+  assert.deepEqual(pl.series, ["doubled", "squared"]);
   console.log("ok - Plot: suggestions drawn and switched");
 
   // 7b4. Live tools stay live: another cell afterwards doesn't redraw or reset the Playground, and exports show the
@@ -291,14 +297,15 @@ exports.run = async function run() {
   const toolDir = fs.mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "cs-tools-"));
   const [toolMd] = await vscode.commands.executeCommand("codestudy._exportAnswer", "markdown", toolDir);
   const exportedMd = fs.readFileSync(toolMd, "utf8");
-  assert.match(exportedMd, /- \*\*Slow\*\* \(typical\): a gentle start → doubled = 20/, "the export lists the examples");
+  assert.match(exportedMd, /- \*\*Slow\*\*: a gentle start → doubled = 20/, "the export lists the examples");
   const [toolHtml] = await vscode.commands.executeCommand("codestudy._exportAnswer", "html", toolDir);
   assert.match(fs.readFileSync(toolHtml, "utf8"), /<img class="chart-image" src="data:image\/png;base64,/, "the web page has the plot as drawn");
   fs.rmSync(toolDir, { recursive: true, force: true });
   await vscode.commands.executeCommand("codestudy._cellRun", "playground", "with negative speeds");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.deepEqual(answer.tools, ["Speed", "Speed curves", "Speed"], "another Playground");
-  assert.match(lastLog().prompt, /The user asks for this: with negative speeds/);
+  assert.match(lastLog().prompt, /nowhere/, "a setup that doesn't run is sent back once, with the error");
+  await outputIs(-20);
   assert.equal((await plotState()).plot, "Both outputs against speed", "the Plotter kept its plot");
   console.log("ok - live tools stay live; a Playground with a request of its own");
 
@@ -310,7 +317,7 @@ exports.run = async function run() {
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.equal(answer.status, "done", answer.statusText);
   assert.deepEqual(answer.cells.map((c) => [c.type, c.question]), [["chat", "How does speed work?"]]);
-  assert.match(lastLog().prompt, /"focus": the one function/, "asked which code it's about");
+  assert.match(lastLog().prompt, /"focus": "path/, "asked which code it's about");
   assert.equal(answer.pinned, "car.ts:1-3", "pinned the code the answer named");
   await vscode.commands.executeCommand("codestudy._cellRun", "pseudo", "As pseudocode");
   assert.match(lastLog().prompt, /`car\.ts:1-3`/, "the next cell works on that code");
@@ -343,8 +350,7 @@ exports.run = async function run() {
   ed.selection = new vscode.Selection(1, 4, 1, 4);
   await vscode.commands.executeCommand("codestudy.claude.explain");
   fakeLog = lastLog();
-  assert.match(fakeLog.prompt, /up to 8 items in any list/);
-  assert.match(fakeLog.prompt, /Length: detailed\. Be thorough/);
+  assert.match(fakeLog.prompt, /up to 8 items per list/);
   await vscode.workspace.getConfiguration("codestudy").update("ai.responseLength", undefined, vscode.ConfigurationTarget.Global);
   console.log("ok - response length setting");
 
@@ -363,6 +369,30 @@ exports.run = async function run() {
   assert.ok(afterFile.threads.some((t) => t.comments[0].body === "File finding" && t.anchor.path === "car.ts"));
   assert.equal(afterFile.summary, summaryBefore);
   console.log("ok - Review This File with Claude");
+
+  // 7e2. Reviewing the file again opens the saved conversation, without an AI run; a question continues it in place.
+  const conversations = async () => (await store.load(reviewId)).threads.filter((t) => t.anchor.path === "");
+  const kept = (await conversations()).find((t) => t.topic === "review:car.ts");
+  assert.ok(kept, "the file's review is kept in the review");
+  const threadCount = (await conversations()).length;
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+  const logBefore = fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8");
+  await vscode.commands.executeCommand("codestudy.claude.reviewFile", uri);
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.match(answer.statusText, /^Saved conversation/);
+  assert.deepEqual(answer.cells.map((c) => [c.type, c.question]), [["review", "Review car.ts"]]);
+  assert.match(answer.markdown, /What changed in this file/);
+  assert.equal(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"), logBefore, "no AI run");
+  await vscode.commands.executeCommand("codestudy._cellRun", "chat", "Which of these matters most?");
+  answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+  assert.equal(answer.cells.length, 2, "continued in the same notebook");
+  const followLog = JSON.parse(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"));
+  assert.match(followLog.prompt, new RegExp(`review ${reviewId}, file \`car.ts\``));
+  assert.match(followLog.prompt, /What changed in this file/, "the saved review is sent along");
+  const continued = (await conversations()).find((t) => t.id === kept.id);
+  assert.equal(continued.comments.length, kept.comments.length + 2, "question and answer added to the conversation");
+  assert.equal((await conversations()).length, threadCount, "no second conversation");
+  console.log("ok - a file's saved review reopens and continues");
 
   // 7f. The neutral "…with AI" twin runs the same command.
   ed = await vscode.window.showTextDocument(doc);
@@ -389,9 +419,9 @@ exports.run = async function run() {
   await cfg.update("ai.provider", undefined, vscode.ConfigurationTarget.Global);
   console.log("ok - LM Studio: local model with CodeStudy's tools");
 
-  // 7g. The mailbox sidebar: four folders, always. Track, trash, restore; delete only works on reviews in the trash.
+  // 7g. The mailbox sidebar: five folders, always (Archive is left out here). Track, trash, restore; delete only works on reviews in the trash.
   //     (The Study sessions count depends on how many answers the steps above saved, so it's left out here.)
-  const rows = async () => (await vscode.commands.executeCommand("codestudy._treeRoots")).filter((r) => !r.startsWith("group:sessions:"));
+  const rows = async () => (await vscode.commands.executeCommand("codestudy._treeRoots")).filter((r) => !r.startsWith("group:sessions:") && !r.startsWith("group:archive:"));
   const node = async (shelf) => ({ kind: "review", review: await store.load(reviewId), shelf });
   assert.deepEqual(await rows(), ["group:tracked:0", "group:active:1", "group:trash:0"]);
   await vscode.commands.executeCommand("codestudy.review.track", await node("active"));
@@ -415,7 +445,7 @@ exports.run = async function run() {
 
   // 7g1. Reviewed files: marking moves a file into the review's Reviewed folder (per person); unmarking brings it back.
   const allReviewRows = async () => vscode.commands.executeCommand("codestudy._reviewRows", await store.load(reviewId));
-  const reviewRows = async () => (await allReviewRows()).filter((r) => !r.startsWith("answers:")); // answers: see 7g2
+  const reviewRows = async () => (await allReviewRows()).filter((r) => !r.startsWith("conversations")); // conversations: see 7g2
   assert.deepEqual(await reviewRows(), ["file:car.ts"]);
   const fileNode = async (reviewed) => {
     const r = await store.load(reviewId);
@@ -451,12 +481,11 @@ exports.run = async function run() {
   await vscode.commands.executeCommand("codestudy.session.open", { kind: "session", session: withTools });
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.deepEqual(answer.tools, ["Speed", "Speed curves", "Speed"], "every live tool comes back, the follow-up one too");
-  await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playground"))?.outputs?.doubled === 20, "the saved Playground to run");
+  await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playground"))?.outputs?.doubled === -20, "the saved Playground to run");
   assert.equal(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"), before, "still no AI run");
   // The review's own answers (Review with Claude, Review This File) sit inside the review, not in Study sessions.
-  const reviewAnswers = sessions.filter((s) => s.reviewId === reviewId && !s.trashed);
-  assert.ok(reviewAnswers.length >= 2 && reviewAnswers.every((s) => s.kind === "review"), `review answers: ${reviewAnswers.map((s) => s.title)}`);
-  assert.ok((await allReviewRows()).includes(`answers:${reviewAnswers.length}`), "shown in the review's Questions & AI reviews folder");
+  assert.ok(!sessions.some((x) => x.reviewId), "reviews and questions about them aren't study sessions");
+  assert.ok((await allReviewRows()).some((r) => r.startsWith("conversations")), `shown in the review's Conversations folder: ${await allReviewRows()}`);
   const standalone = sessions.filter((s) => !s.trashed && !s.reviewId).length;
   assert.ok((await vscode.commands.executeCommand("codestudy._treeRoots")).includes(`group:sessions:${standalone}`), "not in Study sessions");
   const sessionRow = { kind: "session", session: explained, trashed: false };
@@ -485,6 +514,60 @@ exports.run = async function run() {
   assert.deepEqual(answer.cells.at(-1).blocks, ["text", "tool"], "in its cell");
   await waitFor(async () => (await vscode.commands.executeCommand("codestudy._playground"))?.outputs?.doubled === 20, "the new Playground to run");
   console.log("ok - an older session opens as a notebook and takes new live cells");
+
+  // 7h. A review of uncommitted changes: Update adds what changed since as a revision; Revisions switches between them.
+  {
+    const { Git, ReviewStore, addThread, makeComment, setFilesReviewed } = await import("@codestudy/core");
+    const store = new ReviewStore(new Git(repo));
+    const path = require("node:path");
+    const write = (text) => fs.writeFileSync(path.join(repo, "wheel.ts"), text);
+    write("one\ntwo\n");
+    const { id } = await store.createFromWorkingTree({ title: "wip", author: "Tester" });
+    const node = async () => ({ kind: "review", review: await store.load(id), shelf: "active", reviewed: 0 });
+    const rows = async () => vscode.commands.executeCommand("codestudy._reviewRows", await store.load(id));
+    assert.ok(!(await rows()).includes("revisions"), "one revision: nothing to switch between");
+    await store.update(id, (r) => {
+      setFilesReviewed(r, "Tester", ["wheel.ts"], true);
+      addThread(r, { path: "wheel.ts", revision: r.revisions[0].sha, fileContent: "one\ntwo\n", startLine: 2, comment: makeComment("Tester", "human", "why two?") });
+    });
+    await vscode.commands.executeCommand("codestudy.review.update", await node());
+    assert.equal((await store.load(id)).revisions.length, 1, "nothing changed, nothing added");
+
+    write("zero\none\ntwo\n");
+    fs.writeFileSync(path.join(repo, "tyre.ts"), "round\n");
+    await vscode.commands.executeCommand("codestudy.review.update", await node());
+    const review = await store.load(id);
+    assert.equal(review.revisions.length, 2, "the changes since are revision 2");
+    let shown = await rows();
+    assert.equal(shown[0], "revisions", "a Revisions section on top");
+    assert.ok(shown.includes("file:wheel.ts") && shown.includes("file:tyre.ts"), `all changes, wheel.ts to review again: ${shown}`);
+
+    // All changes: from nothing to the last revision, with the comment where its line is now.
+    const texts = () => vscode.window.visibleTextEditors.map((e) => e.document).filter((d) => /wheel\.ts$/.test(d.uri.path));
+    const file = { path: "wheel.ts", status: "A" };
+    await vscode.commands.executeCommand("codestudy.openFileDiff", { kind: "file", review, file, reviewed: false, changesReviewed: 0 });
+    const right = await waitFor(() => texts().find((d) => d.getText() === "zero\none\ntwo\n"), "all changes to show");
+    const threads = await waitFor(async () => {
+      const t = await vscode.commands.executeCommand("codestudy._renderedThreads", right.uri.toString());
+      return t.length ? t : null;
+    }, "the comment from revision 1");
+    assert.equal(threads[0].range.start.line, 2, "moved down with its line");
+
+    // Revision 2 on its own: what changed since revision 1.
+    await vscode.commands.executeCommand("codestudy.review.showRevision", id, 1);
+    shown = await rows();
+    assert.deepEqual(shown.filter((r) => r.startsWith("file:")).sort(), ["file:tyre.ts", "file:wheel.ts"]);
+    await vscode.commands.executeCommand("codestudy.openFileDiff", { kind: "file", review, file: { path: "wheel.ts", status: "M" }, reviewed: false, changesReviewed: 0, revision: 1 });
+    await waitFor(() => texts().some((d) => d.getText() === "one\ntwo\n") && texts().some((d) => d.getText() === "zero\none\ntwo\n"), "revision 1 beside revision 2");
+    // Revision 1: the original changes.
+    await vscode.commands.executeCommand("codestudy.review.showRevision", id, 0);
+    shown = await rows();
+    assert.ok(!shown.includes("file:tyre.ts"), `the original changes only: ${shown}`);
+    await vscode.commands.executeCommand("codestudy.review.showRevision", id, undefined);
+    await store.delete(id);
+    for (const f of ["wheel.ts", "tyre.ts"]) fs.rmSync(path.join(repo, f));
+  }
+  console.log("ok - updating a review of uncommitted changes, and switching between its revisions");
 
   // 8. A missing Claude Code shows the install help instead of failing silently.
   await vscode.workspace

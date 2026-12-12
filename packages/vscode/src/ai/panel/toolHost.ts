@@ -11,7 +11,7 @@ export type ToolMessage =
   /** Stop stepping: clear the editor. */
   | { type: "toolStepOff"; index: number }
   /** "To cursor": the tool wants the line the editor's cursor is on. */
-  | { type: "toolCursor"; index: number };
+;
 
 /**
  * The live tools in one answer panel: the Playgrounds and Plotters drawn as sections of the answer. Holds their specs
@@ -69,25 +69,30 @@ export class ToolHost implements vscode.Disposable {
     if (m.type === "toolState") return void this.states.set(m.index, m.state);
     const tool = this.tools[m.index];
     if (!tool) return;
-    let stepper = this.steppers.get(m.index);
-    if (!stepper) this.steppers.set(m.index, (stepper = new EditorStepper(this.extensionUri, tool.code)));
     if (m.type === "toolStepOff") {
       if (this.stepping === m.index) this.stepping = undefined;
-      void stepper.clear().then(() => (this.lastStep = undefined));
-      return;
-    }
-    if (m.type === "toolCursor") {
-      const line = stepper.cursorLine();
-      if (line) this.call(m.index, "runTo", [line]);
-      else void vscode.window.showInformationMessage(`CodeStudy: put the cursor on a line of ${tool.code.path} first.`);
+      void this.clear(m.index).then(() => (this.lastStep = undefined));
       return;
     }
     // One Playground drives the editor at a time: the one stepped last.
-    if (this.stepping !== undefined && this.stepping !== m.index) this.steppers.get(this.stepping)?.clear();
+    if (this.stepping !== undefined && this.stepping !== m.index) void this.clear(this.stepping);
     this.stepping = m.index;
-    void stepper.show(m.line, m.values).then((editor) => {
-      if (this.stepping === m.index) this.lastStep = { index: m.index, line: m.line, editor };
-    });
+    void this.stepper(m.index)
+      .show(m.line, m.values)
+      .then((editor) => {
+        if (this.stepping === m.index) this.lastStep = { index: m.index, line: m.line, editor };
+      });
+  }
+
+  /** What shows tool `index`'s steps in the editor. */
+  private stepper(index: number): EditorStepper {
+    let stepper = this.steppers.get(index);
+    if (!stepper) this.steppers.set(index, (stepper = new EditorStepper(this.extensionUri, this.tools[index].code)));
+    return stepper;
+  }
+
+  private async clear(index: number) {
+    await this.steppers.get(index)?.clear();
   }
 
   /** The Playground driving the editor now. */

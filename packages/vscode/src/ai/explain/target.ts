@@ -34,6 +34,7 @@ export async function selectCode(want: Want): Promise<CodeSelection | undefined>
     where: describeSource(src),
     scope: target.scope,
     name: target.name,
+    ...(src.revision !== "HEAD" && { revision: src.revision }),
   };
 }
 

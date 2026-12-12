@@ -48,13 +48,14 @@
 .tool .example .expected { font-size: 0.88em; font-family: var(--vscode-editor-font-family); }
 .tool .grid { display: grid; grid-template-columns: minmax(240px, 1.2fr) minmax(180px, 1fr); gap: 24px; }
 #cells .tool .outputs td { padding: 3px 10px 3px 0; border: none; }
-.tool .outputs td.value { font-family: var(--vscode-editor-font-family); font-size: 1.15em; font-weight: 600; }
+.tool .outputs td.value { white-space: pre-wrap; font-family: var(--vscode-editor-font-family); font-size: 1.15em; font-weight: 600; }
 .tool .stepbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
 .tool .step-slider { flex: 1; min-width: 120px; accent-color: var(--cs-solid); }
 .tool .step-label { color: var(--vscode-descriptionForeground); min-width: 8em; }
-.tool .step-hint { margin: 0 0 4px; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
-.tool.stepping .step-hint { display: none; }
 .tool .step-note { min-height: 1.5em; margin: 6px 0; font-weight: 600; font-family: var(--vscode-editor-font-family); }
+.tool .step-warn { margin: 0 0 8px; padding: 0; list-style: none; color: var(--vscode-editorWarning-foreground, #cca700); font-size: 0.92em; }
+.tool .step-warn li::before { content: "⚠ "; }
+.tool .vars td.type { color: var(--vscode-descriptionForeground); }
 .tool .stepbox.empty .step-note, .tool .stepbox.empty .vars { opacity: 0.5; }
 /* The step buttons: icons only, like VS Code's debug toolbar, in the theme's debug icon colours. */
 .tool .debugbar {
@@ -71,12 +72,11 @@
 .tool .debugbar button:hover { background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, 0.31)); }
 .tool .debugbar button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .tool .debugbar svg { width: 16px; height: 16px; }
-.tool .debugbar [data-go="last"] { color: var(--vscode-debugIcon-continueForeground, #75beff); }
-.tool .debugbar [data-go="cursor"] { color: var(--vscode-debugIcon-continueForeground, #75beff); }
 .tool .debugbar [data-go="back"] { color: var(--vscode-debugIcon-stepBackForeground, #75beff); }
-.tool .debugbar [data-go="first"] { color: var(--vscode-debugIcon-restartForeground, #89d185); }
 .tool .debugbar [data-go="stop"] { color: var(--vscode-debugIcon-stopForeground, #f48771); opacity: 0.4; }
 .tool.stepping .debugbar [data-go="stop"] { opacity: 1; }
+.tool .returns table { border-collapse: collapse; font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
+#cells .tool .returns td { padding: 2px 14px 2px 0; border: none; }
 .tool .vars { border-collapse: collapse; font-family: var(--vscode-editor-font-family); font-size: 0.92em; align-self: start; }
 #cells .tool .vars td { padding: 2px 10px 2px 0; border: none; }
 .tool .vars tr.changed td { color: var(--cs-solid); font-weight: 600; }

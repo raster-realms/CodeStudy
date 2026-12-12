@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import type { ReviewThreadTarget } from "../../reviews/conversations.js";
 import { randomBytes } from "node:crypto";
 import { RESPONSE_LENGTHS, lengthLabel } from "../length.js";
 import { ACCENT_SETTING, LENGTH_SETTING, currentAccent, currentLength, setLength } from "../settings.js";
@@ -28,6 +29,7 @@ const BLOCK_SCRIPTS = [
   "webview/blocks/formula.js",
   "webview/blocks/code.js",
   "webview/shared/ui.js",
+  "dist/sim.js",
   "webview/shared/port.js",
   "webview/shared/chart.js",
   "webview/tools/playground.js",
@@ -83,6 +85,9 @@ export class AnswerPanel {
   /** Waiting for the page to report the notebook as drawn (for Export). */
   private collecting: ((r: RenderedAnswer) => void)[] = [];
 
+  /** Every answer panel that's open, oldest first. */
+  static readonly open = new Set<AnswerPanel>();
+
   /** Set by whoever runs the AI into this panel: the Stop button. */
   onStop: () => void = () => {};
   /** A cell to run, from the input box or a cell's Run again (set for every panel, notebook/commands.ts). */
@@ -95,8 +100,8 @@ export class AnswerPanel {
    * reopened notebook starts a new conversation, with the earlier cells summarised.
    */
   conversation: string | undefined;
-  /** The conversation has seen the cells' JSON format, so follow-ups needn't spell it out. */
-  conversationKnowsFormat = false;
+  /** The cell types the conversation has answered, so follow-ups needn't spell their format out. */
+  conversationKnows = new Set<string>();
 
   /** This panel's saved study session (sessions/): its id, what made it, and the code it's about. */
   readonly sessionId: string;
@@ -105,6 +110,8 @@ export class AnswerPanel {
   /** The code the notebook is about: every cell works on it. */
   code: CodeSelection | undefined;
   reviewId: string | undefined;
+  /** For a notebook about a review: the review thread its questions and answers are kept in (not a study session). */
+  reviewThread: ReviewThreadTarget | undefined;
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -114,8 +121,9 @@ export class AnswerPanel {
     sessionId = `s-${randomBytes(6).toString("hex")}`,
   ) {
     this.sessionId = sessionId;
+    AnswerPanel.open.add(this);
     this.tools = new ToolHost(extensionUri, (index, call, args) => void this.panel.webview.postMessage({ type: "toolCall", index, call, args }));
-    const roots = ["webview", "dist/katex", "dist/mermaid"].map((p) => vscode.Uri.joinPath(extensionUri, ...p.split("/")));
+    const roots = ["webview", "dist"].map((p) => vscode.Uri.joinPath(extensionUri, ...p.split("/")));
     this.panel = vscode.window.createWebviewPanel("codestudy.answer", title, vscode.ViewColumn.Beside, {
       enableScripts: true,
       localResourceRoots: roots,
@@ -131,6 +139,7 @@ export class AnswerPanel {
     });
     this.panel.onDidDispose(() => {
       this.disposed = true;
+      AnswerPanel.open.delete(this);
       configWatch.dispose();
       this.tools.dispose();
       if (this.status === "running") this.onStop();
@@ -147,6 +156,12 @@ export class AnswerPanel {
     return cell;
   }
 
+  /** Adds finished cells at the end: a saved conversation's, or a teammate's new replies. */
+  addCells(cells: Cell[]) {
+    this.cells = [...this.cells, ...cells];
+    this.schedule();
+  }
+
   cell(id: string): Cell | undefined {
     return this.cells.find((c) => c.id === id);
   }
@@ -159,7 +174,20 @@ export class AnswerPanel {
   /** Records the tokens one run used; the header and the Usage table show them. */
   cellUsage(id: string, usage: AiUsage) {
     const cell = this.cell(id);
-    if (cell) cell.usage = usage;
+    // A corrected answer took two runs.
+    const before = cell?.usage;
+    if (cell) {
+      cell.usage = before
+        ? {
+            ...usage,
+            inputTokens: before.inputTokens + usage.inputTokens,
+            cacheReadTokens: before.cacheReadTokens + usage.cacheReadTokens,
+            cacheWriteTokens: before.cacheWriteTokens + usage.cacheWriteTokens,
+            outputTokens: before.outputTokens + usage.outputTokens,
+            costUsd: usage.costUsd === undefined ? before.costUsd : (before.costUsd ?? 0) + usage.costUsd,
+          }
+        : usage;
+    }
     const n = this.cells.findIndex((c) => c.id === id) + 1;
     this.usage.push({ title: `In [${n}] ${cell ? cellType(cell.type).label : ""}: ${cell?.question.slice(0, 50) ?? ""}`, usage });
     this.schedule();
@@ -386,7 +414,6 @@ export class AnswerPanel {
       case "toolState":
       case "toolStep":
       case "toolStepOff":
-      case "toolCursor":
         return this.tools.receive(m);
       case "length":
         if (RESPONSE_LENGTHS[m.length]) void setLength(RESPONSE_LENGTHS[m.length]);

@@ -2,7 +2,7 @@
   "name": "codestudy",
   "displayName": "CodeStudy",
   "description": "Stop vibing. Start understanding. Study and review code in VS Code: AI explanations with math and diagrams, debugger-style playgrounds you step through, and live plots.",
-  "version": "0.2.3",
+  "version": "0.4.0",
   "publisher": "raster-realms",
   "license": "MIT",
   "icon": "media/logo.png",
@@ -70,16 +70,33 @@
         "icon": "$(history)"
       },
       {
+        "command": "codestudy.review.update",
+        "title": "Update: Add the Changes Made Since",
+        "category": "CodeStudy",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "codestudy.review.showRevision",
+        "title": "Show This Revision",
+        "category": "CodeStudy"
+      },
+      {
         "command": "codestudy.compareRevisions",
         "title": "🔀 Compare Revisions...",
         "category": "CodeStudy",
         "icon": "$(git-compare)"
       },
       {
-        "command": "codestudy.blameLine",
-        "title": "👤 Blame This Line",
+        "command": "codestudy.createFromWorkingTree",
+        "title": "Create Review from Uncommitted Changes",
         "category": "CodeStudy",
-        "icon": "$(git-commit)"
+        "icon": "$(diff)"
+      },
+      {
+        "command": "codestudy.switchRepository",
+        "title": "Switch Repository (Submodules)...",
+        "category": "CodeStudy",
+        "icon": "$(file-submodule)"
       },
       {
         "command": "codestudy.refresh",
@@ -150,12 +167,6 @@
         "title": "💡 Explain with Claude",
         "category": "CodeStudy",
         "icon": "$(sparkle)"
-      },
-      {
-        "command": "codestudy.claude.whyLine",
-        "title": "🕰 Why Is This Line Like This?",
-        "category": "CodeStudy",
-        "icon": "$(history)"
       },
       {
         "command": "codestudy.newReview",
@@ -273,12 +284,6 @@
       },
       {
         "category": "CodeStudy",
-        "command": "codestudy.ai.whyLine",
-        "title": "🕰 Why Is This Line Like This?",
-        "icon": "$(history)"
-      },
-      {
-        "category": "CodeStudy",
         "command": "codestudy.claude.playground",
         "title": "🧪 Examples & Playground with Claude",
         "icon": "$(beaker)"
@@ -342,6 +347,125 @@
         "command": "codestudy.file.markUnreviewed",
         "title": "↩ Mark as Not Reviewed",
         "icon": "$(circle-large-outline)"
+      },
+      {
+        "command": "codestudy.change.markReviewed",
+        "title": "✅ Mark Selected Changes as Reviewed",
+        "category": "CodeStudy",
+        "icon": "$(check)"
+      },
+      {
+        "command": "codestudy.change.markUnreviewed",
+        "title": "↩ Mark Selected Changes as Not Reviewed",
+        "category": "CodeStudy",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "codestudy.file.resetChanges",
+        "title": "↺ Reset Change Reviews",
+        "category": "CodeStudy",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "codestudy.files.viewAsTree",
+        "title": "View Files as Tree",
+        "category": "CodeStudy",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "codestudy.files.viewAsList",
+        "title": "View Files as List",
+        "category": "CodeStudy",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "codestudy.comment.applyEdit",
+        "title": "📝 Apply to My Files",
+        "category": "CodeStudy",
+        "icon": "$(save)"
+      },
+      {
+        "command": "codestudy.comment.approveEdit",
+        "title": "👍 Approve",
+        "category": "CodeStudy",
+        "icon": "$(thumbsup)"
+      },
+      {
+        "command": "codestudy.comment.unapproveEdit",
+        "title": "Withdraw My Approval",
+        "category": "CodeStudy",
+        "icon": "$(thumbsup-filled)"
+      },
+      {
+        "command": "codestudy.reviews.sync",
+        "title": "Sync Reviews with Team",
+        "category": "CodeStudy",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "codestudy.reviews.fetch",
+        "title": "Fetch Reviews from Team",
+        "category": "CodeStudy",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "codestudy.review.archive",
+        "title": "🗄 Archive",
+        "category": "CodeStudy",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "codestudy.review.unarchive",
+        "title": "↺ Move Out of Archive",
+        "category": "CodeStudy",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "codestudy.session.archive",
+        "title": "🗄 Archive",
+        "category": "CodeStudy",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "codestudy.session.unarchive",
+        "title": "↺ Move Out of Archive",
+        "category": "CodeStudy",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "codestudy.askLines",
+        "title": "💬 Ask about These Lines",
+        "category": "CodeStudy",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "codestudy.conversation.open",
+        "title": "Open Conversation",
+        "category": "CodeStudy"
+      },
+      {
+        "command": "codestudy.conversation.followUp",
+        "title": "✨ Ask a Follow-up",
+        "category": "CodeStudy",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "codestudy.conversation.reply",
+        "title": "💬 Reply",
+        "category": "CodeStudy",
+        "icon": "$(reply)"
+      },
+      {
+        "command": "codestudy.thread.followUp",
+        "title": "✨ Ask a Follow-up",
+        "category": "CodeStudy",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "codestudy.review.rename",
+        "title": "✏️ Rename…",
+        "category": "CodeStudy",
+        "icon": "$(edit)"
       }
     ],
     "viewsContainers": {
@@ -375,16 +499,6 @@
           "group": "navigation@1"
         },
         {
-          "command": "codestudy.claude.review",
-          "when": "view == codestudy.reviews && config.codestudy.ai.provider == 'claudeCode'",
-          "group": "navigation@2"
-        },
-        {
-          "command": "codestudy.ai.review",
-          "when": "view == codestudy.reviews && config.codestudy.ai.provider != 'claudeCode'",
-          "group": "navigation@2"
-        },
-        {
           "command": "codestudy.claude.askAnything",
           "when": "view == codestudy.reviews && config.codestudy.ai.provider == 'claudeCode'",
           "group": "navigation@2"
@@ -395,9 +509,39 @@
           "group": "navigation@2"
         },
         {
+          "command": "codestudy.switchRepository",
+          "when": "view == codestudy.reviews && codestudy.hasSubmodules",
+          "group": "navigation@3"
+        },
+        {
           "command": "codestudy.refresh",
           "when": "view == codestudy.reviews",
           "group": "navigation@3"
+        },
+        {
+          "command": "codestudy.files.viewAsList",
+          "when": "view == codestudy.reviews && config.codestudy.files.viewAs != 'list'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codestudy.files.viewAsTree",
+          "when": "view == codestudy.reviews && config.codestudy.files.viewAs == 'list'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codestudy.reviews.sync",
+          "when": "view == codestudy.reviews",
+          "group": "navigation@3"
+        },
+        {
+          "command": "codestudy.reviews.fetch",
+          "when": "view == codestudy.reviews",
+          "group": "9_share@1"
+        },
+        {
+          "command": "codestudy.reviews.sync",
+          "when": "view == codestudy.reviews",
+          "group": "9_share@2"
         }
       ],
       "view/item/context": [
@@ -433,47 +577,47 @@
         },
         {
           "command": "codestudy.claude.review",
-          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked)(\\.uncommitted)?$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "inline@1"
         },
         {
           "command": "codestudy.ai.review",
-          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked)(\\.uncommitted)?$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "inline@1"
         },
         {
           "command": "codestudy.claude.review",
-          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked)(\\.uncommitted)?$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "1_claude@1"
         },
         {
           "command": "codestudy.ai.review",
-          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked)(\\.uncommitted)?$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "1_claude@1"
         },
         {
           "command": "codestudy.claude.ask",
-          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked)(\\.uncommitted)?$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "1_claude@2"
         },
         {
           "command": "codestudy.ai.ask",
-          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked)(\\.uncommitted)?$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "1_claude@2"
         },
         {
           "command": "codestudy.review.track",
-          "when": "view == codestudy.reviews && viewItem == review.active",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.active/",
           "group": "inline@3"
         },
         {
           "command": "codestudy.review.untrack",
-          "when": "view == codestudy.reviews && viewItem == review.tracked",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.tracked/",
           "group": "inline@3"
         },
         {
           "command": "codestudy.review.trash",
-          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked|archive)(\\.uncommitted)?$/",
           "group": "inline@4"
         },
         {
@@ -493,17 +637,17 @@
         },
         {
           "command": "codestudy.review.track",
-          "when": "view == codestudy.reviews && viewItem == review.active",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.active/",
           "group": "3_shelf@1"
         },
         {
           "command": "codestudy.review.untrack",
-          "when": "view == codestudy.reviews && viewItem == review.tracked",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.tracked/",
           "group": "3_shelf@1"
         },
         {
           "command": "codestudy.review.trash",
-          "when": "view == codestudy.reviews && viewItem =~ /^review.(active|tracked)$/",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked|archive)(\\.uncommitted)?$/",
           "group": "3_shelf@2"
         },
         {
@@ -523,7 +667,7 @@
         },
         {
           "command": "codestudy.session.trash",
-          "when": "view == codestudy.reviews && viewItem == session.active",
+          "when": "view == codestudy.reviews && viewItem =~ /^session.(active|archive)$/",
           "group": "inline@1"
         },
         {
@@ -548,7 +692,7 @@
         },
         {
           "command": "codestudy.session.trash",
-          "when": "view == codestudy.reviews && viewItem == session.active",
+          "when": "view == codestudy.reviews && viewItem =~ /^session.(active|archive)$/",
           "group": "3_shelf@1"
         },
         {
@@ -563,12 +707,12 @@
         },
         {
           "command": "codestudy.file.markReviewed",
-          "when": "view == codestudy.reviews && viewItem == file",
+          "when": "view == codestudy.reviews && viewItem =~ /^(file|folder)$/",
           "group": "inline@0"
         },
         {
           "command": "codestudy.file.markUnreviewed",
-          "when": "view == codestudy.reviews && viewItem == file.reviewed",
+          "when": "view == codestudy.reviews && viewItem =~ /^(file|folder)\\.reviewed$/",
           "group": "inline@0"
         },
         {
@@ -578,13 +722,93 @@
         },
         {
           "command": "codestudy.file.markReviewed",
-          "when": "view == codestudy.reviews && viewItem == file",
+          "when": "view == codestudy.reviews && viewItem =~ /^(file|folder)$/",
           "group": "0_mark@1"
         },
         {
           "command": "codestudy.file.markUnreviewed",
-          "when": "view == codestudy.reviews && viewItem =~ /^(file.reviewed|reviewedGroup)$/",
+          "when": "view == codestudy.reviews && viewItem =~ /^(file.reviewed|folder.reviewed|reviewedGroup)$/",
           "group": "0_mark@1"
+        },
+        {
+          "command": "codestudy.file.resetChanges",
+          "when": "view == codestudy.reviews && viewItem =~ /^(file|folder|reviewedGroup)/",
+          "group": "0_mark@2"
+        },
+        {
+          "command": "codestudy.review.archive",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked)(\\.uncommitted)?$/",
+          "group": "inline@3.5"
+        },
+        {
+          "command": "codestudy.review.archive",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\.(active|tracked)(\\.uncommitted)?$/",
+          "group": "3_shelf@1.5"
+        },
+        {
+          "command": "codestudy.review.unarchive",
+          "when": "view == codestudy.reviews && viewItem == review.archive",
+          "group": "inline@1"
+        },
+        {
+          "command": "codestudy.review.unarchive",
+          "when": "view == codestudy.reviews && viewItem == review.archive",
+          "group": "3_shelf@1"
+        },
+        {
+          "command": "codestudy.session.archive",
+          "when": "view == codestudy.reviews && viewItem == session.active",
+          "group": "inline@0"
+        },
+        {
+          "command": "codestudy.session.archive",
+          "when": "view == codestudy.reviews && viewItem == session.active",
+          "group": "3_shelf@0"
+        },
+        {
+          "command": "codestudy.session.unarchive",
+          "when": "view == codestudy.reviews && viewItem == session.archive",
+          "group": "inline@0"
+        },
+        {
+          "command": "codestudy.session.unarchive",
+          "when": "view == codestudy.reviews && viewItem == session.archive",
+          "group": "3_shelf@0"
+        },
+        {
+          "command": "codestudy.conversation.followUp",
+          "when": "view == codestudy.reviews && viewItem == conversation",
+          "group": "inline@1"
+        },
+        {
+          "command": "codestudy.conversation.reply",
+          "when": "view == codestudy.reviews && viewItem == conversation",
+          "group": "inline@2"
+        },
+        {
+          "command": "codestudy.conversation.followUp",
+          "when": "view == codestudy.reviews && viewItem == conversation",
+          "group": "0_conv@1"
+        },
+        {
+          "command": "codestudy.conversation.reply",
+          "when": "view == codestudy.reviews && viewItem == conversation",
+          "group": "0_conv@2"
+        },
+        {
+          "command": "codestudy.review.rename",
+          "when": "view == codestudy.reviews && viewItem =~ /^review\\./",
+          "group": "2_edit@1"
+        },
+        {
+          "command": "codestudy.review.update",
+          "when": "view == codestudy.reviews && viewItem =~ /^(review\\.(active|tracked)\\.uncommitted|revisions)$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "codestudy.review.update",
+          "when": "view == codestudy.reviews && viewItem =~ /^(review\\.(active|tracked)\\.uncommitted|revisions)$/",
+          "group": "0_update@1"
         }
       ],
       "commandPalette": [
@@ -649,10 +873,6 @@
           "when": "config.codestudy.ai.provider == 'claudeCode'"
         },
         {
-          "command": "codestudy.claude.whyLine",
-          "when": "config.codestudy.ai.provider == 'claudeCode'"
-        },
-        {
           "command": "codestudy.ai.review",
           "when": "config.codestudy.ai.provider != 'claudeCode'"
         },
@@ -678,10 +898,6 @@
         },
         {
           "command": "codestudy.ai.explainClass",
-          "when": "config.codestudy.ai.provider != 'claudeCode'"
-        },
-        {
-          "command": "codestudy.ai.whyLine",
           "when": "config.codestudy.ai.provider != 'claudeCode'"
         },
         {
@@ -755,6 +971,78 @@
         {
           "command": "codestudy.ai.askAnything",
           "when": "config.codestudy.ai.provider != 'claudeCode'"
+        },
+        {
+          "command": "codestudy.file.resetChanges",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.change.markReviewed",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/"
+        },
+        {
+          "command": "codestudy.change.markUnreviewed",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/"
+        },
+        {
+          "command": "codestudy.comment.applyEdit",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.comment.approveEdit",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.comment.unapproveEdit",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.review.archive",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.review.unarchive",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.session.archive",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.session.unarchive",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.conversation.open",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.conversation.followUp",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.conversation.reply",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.thread.followUp",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.askLines",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/"
+        },
+        {
+          "command": "codestudy.review.rename",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.review.update",
+          "when": "false"
+        },
+        {
+          "command": "codestudy.review.showRevision",
+          "when": "false"
         }
       ],
       "comments/commentThread/context": [
@@ -770,6 +1058,11 @@
         }
       ],
       "comments/commentThread/title": [
+        {
+          "command": "codestudy.thread.followUp",
+          "group": "inline@0",
+          "when": "commentController == codestudy && !commentThreadIsEmpty"
+        },
         {
           "command": "codestudy.thread.severity",
           "group": "inline@1",
@@ -794,137 +1087,127 @@
         },
         {
           "command": "codestudy.comment.dismiss",
+          "group": "inline@3",
+          "when": "commentController == codestudy && comment =~ /^(suggested|editSuggested|editApprovedByMe)$/"
+        },
+        {
+          "command": "codestudy.comment.approveEdit",
+          "group": "inline@0",
+          "when": "commentController == codestudy && comment == editSuggested"
+        },
+        {
+          "command": "codestudy.comment.unapproveEdit",
+          "group": "inline@0",
+          "when": "commentController == codestudy && comment == editApprovedByMe"
+        },
+        {
+          "command": "codestudy.comment.applyEdit",
           "group": "inline@2",
-          "when": "commentController == codestudy && comment == suggested"
+          "when": "commentController == codestudy && comment =~ /^edit(Suggested|ApprovedByMe)$/"
         }
       ],
       "editor/context": [
         {
           "command": "codestudy.claude.askAnything",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "0_codestudy@0"
         },
         {
           "command": "codestudy.ai.askAnything",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "0_codestudy@0"
         },
         {
-          "command": "codestudy.claude.explain",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
-          "group": "0_codestudy@1"
-        },
-        {
-          "command": "codestudy.ai.explain",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
-          "group": "0_codestudy@1"
-        },
-        {
           "command": "codestudy.claude.explainMethod",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "0_codestudy@2"
         },
         {
           "command": "codestudy.ai.explainMethod",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "0_codestudy@2"
         },
         {
           "command": "codestudy.claude.explainClass",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "0_codestudy@3"
         },
         {
           "command": "codestudy.ai.explainClass",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "0_codestudy@3"
         },
         {
           "command": "codestudy.claude.explainLine",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "0_codestudy@4"
         },
         {
           "command": "codestudy.ai.explainLine",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "0_codestudy@4"
         },
         {
-          "command": "codestudy.claude.playground",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
-          "group": "0_codestudy@5"
-        },
-        {
-          "command": "codestudy.ai.playground",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
-          "group": "0_codestudy@5"
-        },
-        {
-          "command": "codestudy.claude.plot",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
-          "group": "0_codestudy@6"
-        },
-        {
-          "command": "codestudy.ai.plot",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
-          "group": "0_codestudy@6"
-        },
-        {
-          "command": "codestudy.claude.whyLine",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
-          "group": "0_codestudy@7"
-        },
-        {
-          "command": "codestudy.ai.whyLine",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
-          "group": "0_codestudy@7"
-        },
-        {
-          "command": "codestudy.blameLine",
-          "when": "resourceScheme =~ /^(file|codestudy)$/",
-          "group": "0_codestudy@8"
-        },
-        {
           "command": "codestudy.claude.reviewFile",
-          "when": "resourceScheme == codestudy && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "1_codestudyReview@1"
         },
         {
           "command": "codestudy.ai.reviewFile",
-          "when": "resourceScheme == codestudy && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "1_codestudyReview@1"
         },
         {
           "command": "codestudy.claude.review",
-          "when": "resourceScheme == codestudy && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "1_codestudyReview@2"
         },
         {
           "command": "codestudy.ai.review",
-          "when": "resourceScheme == codestudy && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "1_codestudyReview@2"
+        },
+        {
+          "command": "codestudy.change.markReviewed",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/",
+          "group": "0_codestudy@5"
+        },
+        {
+          "command": "codestudy.change.markUnreviewed",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/",
+          "group": "0_codestudy@6"
+        },
+        {
+          "command": "codestudy.askLines",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/",
+          "group": "0_codestudy@4"
         }
       ],
       "editor/title": [
         {
           "command": "codestudy.claude.explain",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "navigation@9"
         },
         {
           "command": "codestudy.ai.explain",
-          "when": "resourceScheme =~ /^(file|codestudy)$/ && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "resourceScheme =~ /^(file|codestudy|codestudy-edit)$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "navigation@9"
         },
         {
           "command": "codestudy.claude.reviewFile",
-          "when": "resourceScheme == codestudy && config.codestudy.ai.provider == 'claudeCode'",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/ && config.codestudy.ai.provider == 'claudeCode'",
           "group": "navigation@10"
         },
         {
           "command": "codestudy.ai.reviewFile",
-          "when": "resourceScheme == codestudy && config.codestudy.ai.provider != 'claudeCode'",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/ && config.codestudy.ai.provider != 'claudeCode'",
           "group": "navigation@10"
+        },
+        {
+          "command": "codestudy.change.markReviewed",
+          "when": "resourceScheme =~ /^codestudy(-edit)?$/",
+          "group": "navigation@11"
         }
       ]
     },
@@ -949,7 +1232,7 @@
             ],
             "default": "claudeCode",
             "order": 0,
-            "markdownDescription": "The AI that runs the AI commands (Review, Explain, Why is this line like this?, Ask, Playground). It gets the CodeStudy review tools and read-only access to your repository. With Claude Code the menus say \"…with Claude\"; otherwise \"…with AI\"."
+            "markdownDescription": "The AI that runs the AI commands (Review, Explain, Ask, Playground). It gets the CodeStudy review tools and read-only access to your repository. With Claude Code the menus say \"…with Claude\"; otherwise \"…with AI\"."
           },
           "codestudy.ai.responseLength": {
             "type": "string",
@@ -1048,6 +1331,19 @@
             ],
             "default": "teal",
             "markdownDescription": "The accent colour of the answer panel and the Playground: buttons, badges, sliders and charts. Changes apply at once."
+          },
+          "codestudy.files.viewAs": {
+            "type": "string",
+            "enum": [
+              "tree",
+              "list"
+            ],
+            "enumItemLabels": [
+              "Tree",
+              "List"
+            ],
+            "default": "tree",
+            "markdownDescription": "How a review's files show in the sidebar: in their folders (tree), or as one list of paths."
           }
         }
       },
@@ -1073,6 +1369,29 @@
             "markdownDescription": "Where study sessions (saved AI answers) are kept. Each is a Markdown file, kept until you delete it from the Trash. Changing this shows the sessions in the new place; existing files aren't moved."
           }
         }
+      },
+      {
+        "title": "Sharing",
+        "order": 6,
+        "properties": {
+          "codestudy.reviews.remote": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "The git remote **Sync Reviews** shares reviews through. Empty: `origin`, or the only remote, or you're asked."
+          }
+        }
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "codestudy.change.markReviewed",
+        "key": "alt+r",
+        "when": "editorTextFocus && resourceScheme == codestudy"
+      },
+      {
+        "command": "codestudy.change.markUnreviewed",
+        "key": "alt+shift+r",
+        "when": "editorTextFocus && resourceScheme == codestudy"
       }
     ]
   },

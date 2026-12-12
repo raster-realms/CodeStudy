@@ -1,8 +1,10 @@
 // Examples & Playground, drawn inside the answer as one of its sections (blocks/tool.js mounts it). Load a worked
-// example or set inputs; the AI's port runs in a sealed-off worker (shared/port.js) and records each step. Stepping
-// happens in the real source file, like a debugger: the extension marks the current line and shows each executed
-// line's values there; this page has the step buttons, what the step did, and the variables. Several can live on one
-// page, so everything is looked up inside its own root.
+// example or set inputs; CodeStudy's simulator (dist/sim.js) runs the repository's own code with its language's rules
+// and records each step. Playgrounds saved before 0.3 have a JavaScript port by the AI instead (shared/port.js).
+// Stepping happens in the real source file, like a debugger: the extension marks the current line and shows what each
+// executed line did there; this page has the step buttons, what the line does, and the variables. Only the studied lines
+// are steps: the functions they call return what the AI suggested (spec.sim.returns), or run without steps. Several can live on
+// one page, so everything is looked up inside its own root.
 // @ts-check
 
 window.CodeStudyTools = window.CodeStudyTools ?? {};
@@ -11,34 +13,33 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
   const { el, round, buildControls, syncControls } = window.CodeStudyUi;
   const spec = tool.spec;
   root.innerHTML = `
-<p class="warn">A simulation: this runs a JavaScript port the AI wrote, not your code. <a href="#" class="cite"></a></p>
+<p class="warn">${spec.sim ? "Your own code, run by CodeStudy's simulator with its language's rules (not compiled)." : "A simulation: this runs a JavaScript port the AI wrote, not your code."} <a href="#" class="cite"></a></p>
 <h4>Examples</h4><div class="examples"></div>
 <div class="grid">
   <div><h4>Inputs</h4><div class="inputs"></div></div>
   <div><h4>Outputs</h4><table class="outputs"></table><p class="error"></p></div>
 </div>
+<div class="returns"><h4>What the calls return (suggested by the AI, not run)</h4><table></table></div>
 <div class="stepbox">
-  <h4>Step through, in your editor</h4>
-  <p class="step-hint">Press Step Over (F10 or →): the current line and its values show in your source file, like a debugger.</p>
-  <div class="debugbar" role="toolbar" aria-label="Step through">
-    <button data-go="last" title="Continue to the last step (F5)" aria-label="Continue to the last step (F5)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 3.2 13 8l-6.5 4.8z" fill="currentColor"/></svg></button>
-    <button data-go="cursor" title="Run to Cursor: the line your cursor is on in the editor" aria-label="Run to Cursor: the line your cursor is on in the editor"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.2 9.5 8 3 12.8z" fill="currentColor"/><path d="M12.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button data-go="over" title="Step Over: the next step (F10 or →)" aria-label="Step Over: the next step (F10 or →)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 9.5A5.5 5.5 0 0 1 13 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 3.9 13.2 7.2 10 6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="12.6" r="1.6" fill="currentColor"/></svg></button>
-    <button data-go="back" title="Step Back (←)" aria-label="Step Back (←)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 0 3 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.4 3.9 2.8 7.2 6 6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="12.6" r="1.6" fill="currentColor"/></svg></button>
-    <button data-go="first" title="Restart from the first step (Ctrl+Shift+F5)" aria-label="Restart from the first step (Ctrl+Shift+F5)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 8.6A4.8 4.8 0 1 1 11.2 4.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.8 1.4 11.4 4.6 8.3 4.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button data-go="stop" class="stop" title="Stop: clear the editor (Shift+F5 or Esc)" aria-label="Stop: clear the editor (Shift+F5 or Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="currentColor"/></svg></button>
+  <div class="stepbar">
+    <div class="debugbar" role="toolbar" aria-label="Step through">
+      <button data-go="back" title="Step back (←)" aria-label="Step back (←)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 0 3 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.4 3.9 2.8 7.2 6 6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="12.6" r="1.6" fill="currentColor"/></svg></button>
+      <button data-go="over" title="Step (F10 or →): the line shows in your source file" aria-label="Step (F10 or →)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 9.5A5.5 5.5 0 0 1 13 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 3.9 13.2 7.2 10 6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="12.6" r="1.6" fill="currentColor"/></svg></button>
+      <button data-go="stop" class="stop" title="Stop: clear the editor (Esc)" aria-label="Stop: clear the editor (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="currentColor"/></svg></button>
+    </div>
+    <input class="step-slider" type="range" min="0" step="1" aria-label="Step"><span class="step-label"></span>
   </div>
-  <div class="stepbar"><input class="step-slider" type="range" min="0" step="1"><span class="step-label"></span></div>
-  <p class="step-note"></p>
-  <h4>Variables</h4><table class="vars"></table>
+  <p class="step-note"></p><ul class="step-warn"></ul>
+  <table class="vars"></table>
 </div>
-<details><summary>What the port simplifies</summary><ul class="notes"></ul></details>
-<details><summary>The port (JavaScript, written by the AI)</summary><pre class="port"></pre></details>`;
+<details class="simplified"><summary>What ${spec.sim ? "the simulation" : "the port"} simplifies</summary><ul class="notes"></ul></details>
+<details><summary>${spec.sim ? "The setup around your code (written by the AI)" : "The port (JavaScript, written by the AI)"}</summary><pre class="port"></pre></details>`;
   const q = (/** @type {string} */ sel) => /** @type {any} */ (root.querySelector(sel));
 
   /** @type {Record<string, any>} */ const values = {};
-  const port = window.CodeStudyPort.create(spec.code);
-  /** @typedef {{ line?: number, fn?: string, depth: number, note: string, vars: Record<string, any> }} Step */
+  const port = spec.sim ? undefined : window.CodeStudyPort.create(spec.code);
+  /** @typedef {{ name: string, type: string, value: string, changed?: boolean }} Variable */
+  /** @typedef {{ path?: string, line?: number, stack: string[], frame: number, depth: number, note: string, warn: string[], vars: Variable[] }} Step */
   /** @type {Step[]} */ let steps = [];
   let current = 0;
   /** Set once the user steps: from then on every step (and every recompute) is shown in the editor. */
@@ -52,20 +53,14 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
   let runSeq = 0;
   async function run() {
     const seq = ++runSeq;
+    if (!port) return simulate();
     try {
       const [res] = await port.compute([{ ...values }]);
       if (seq !== runSeq) return; // a newer slider position is already being computed
       if (!res.ok) throw new Error(res.error);
       q(".error").textContent = "";
-      q(".outputs").replaceChildren(
-        ...spec.outputs.map((/** @type {any} */ o) => {
-          const v = res.out[o.name];
-          const tr = el("tr");
-          tr.append(el("td", { textContent: o.label }), el("td", { className: "value", textContent: `${v === undefined ? "—" : round(v)}${o.unit ? " " + o.unit : ""}` }));
-          return tr;
-        }),
-      );
-      steps = (Array.isArray(res.out.trace) ? res.out.trace : []).map(toStep);
+      drawOutputs(spec.outputs.map((/** @type {any} */ o) => [o.label, `${res.out[o.name] === undefined ? "—" : round(res.out[o.name])}${o.unit ? " " + o.unit : ""}`]));
+      steps = portSteps(Array.isArray(res.out.trace) ? res.out.trace : []);
       report({ outputs: res.out, error: undefined, steps: steps.length });
       goTo(Math.min(current, Math.max(0, steps.length - 1)));
     } catch (e) {
@@ -78,35 +73,60 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
     }
   }
 
-  /** A trace entry as a step: older ports trace plain strings, and have no function or call depth. */
-  const toStep = (/** @type {any} */ t) =>
-    typeof t === "string"
-      ? { note: t, vars: {}, depth: 0 }
-      : {
-          line: Number.isInteger(t?.line) ? t.line : undefined,
-          fn: typeof t?.fn === "string" ? t.fn : undefined,
-          depth: Number.isInteger(t?.depth) && t.depth >= 0 ? t.depth : 0,
-          note: String(t?.note ?? ""),
-          vars: t?.vars ?? {},
-        };
+  /** Runs the real code in the simulator. */
+  function simulate() {
+    const r = window.CodeStudySim.simulate(spec.sim, { ...values });
+    const error = r.ok ? (r.stopped ? `Stops: ${r.stopped}` : "") : r.error;
+    q(".error").textContent = error;
+    const results = r.ok ? r.results : [];
+    drawOutputs([...results.map((/** @type {any} */ x) => [x.name, x.value]), ...(r.ok && r.output ? [["printed", r.output.trimEnd()]] : [])]);
+    steps = r.ok ? r.steps.map((/** @type {any} */ s, /** @type {number} */ i) => ({ ...s, warn: s.warn ?? [], vars: marked(s, r.steps.slice(0, i).findLast((/** @type {any} */ b) => b.frame === s.frame)) })) : [];
+    report({
+      outputs: Object.fromEntries(results.map((/** @type {any} */ x) => [x.name, x.num ?? x.value])),
+      error: error || undefined,
+      steps: steps.length,
+    });
+    goTo(Math.min(current, Math.max(0, steps.length - 1)));
+    if (r.ok && r.truncated) q(".step-label").textContent += " (only the first ones are kept)";
+  }
+
+  /** The variables at a step, with those the line before changed marked. */
+  const marked = (/** @type {any} */ step, /** @type {any} */ before) =>
+    step.vars.map((/** @type {Variable} */ v) => ({ ...v, changed: !!before && before.vars.find((/** @type {Variable} */ b) => b.name === v.name)?.value !== v.value }));
+
+  const drawOutputs = (/** @type {string[][]} */ rows) =>
+    q(".outputs").replaceChildren(
+      ...rows.map(([label, value]) => {
+        const tr = el("tr");
+        tr.append(el("td", { textContent: label }), el("td", { className: "value", textContent: value }));
+        return tr;
+      }),
+    );
+
+  /** An older port's trace as steps: each entry has only the variables its line set. */
+  function portSteps(/** @type {any[]} */ trace) {
+    /** @type {Record<string, any>} */ const all = {};
+    return trace.map((t) => {
+      const set = t?.vars ?? {};
+      Object.assign(all, set);
+      const vars = Object.entries(all).map(([name, v]) => ({ name, type: "", value: fmt(v), changed: name in set }));
+      return { line: Number.isInteger(t?.line) ? t.line : undefined, stack: [], frame: 0, depth: 0, warn: [], note: typeof t === "string" ? t : String(t?.note ?? ""), vars };
+    });
+  }
 
   // ---- Stepping ----
 
-  /** The latest value of each variable after the current step. */
-  function variables() {
-    /** @type {Record<string, any>} */ const vars = {};
-    for (let i = 0; i <= current && i < steps.length; i++) Object.assign(vars, steps[i].vars);
-    return vars;
-  }
-
-  /** For each executed line up to the current step, its values as "a = 1, b = 2" (what the editor shows after it). */
+  /** What the editor shows after each line the current call has run: what it did, the latest time round. */
   function inlineValues() {
-    /** @type {Record<number, Record<string, any>>} */ const byLine = {};
-    for (let i = 0; i <= current && i < steps.length; i++) {
+    /** @type {Record<number, string>} */ const byLine = {};
+    const now = steps[current];
+    for (let i = 0; now && i <= current; i++) {
       const s = steps[i];
-      if (s.line !== undefined && Object.keys(s.vars).length) byLine[s.line] = { ...byLine[s.line], ...s.vars };
+      if (s.line === undefined || s.frame !== now.frame || s.path !== now.path) continue;
+      const text = spec.sim ? [s.note, ...s.warn.map((w) => `⚠ ${w}`)].filter(Boolean).join("  ") : s.vars.filter((v) => v.changed).map((v) => `${v.name} = ${v.value}`).join(", ");
+      if (text) byLine[s.line] = text.length > 120 ? `${text.slice(0, 119)}…` : text;
     }
-    return Object.fromEntries(Object.entries(byLine).map(([line, vars]) => [line, Object.entries(vars).map(([k, v]) => `${k} = ${fmt(v)}`).join(", ")]));
+    return byLine;
   }
 
   const fmt = (/** @type {any} */ v) => (typeof v === "string" ? JSON.stringify(v) : String(round(v)));
@@ -120,6 +140,7 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
     q(".step-slider").value = String(current);
     q(".step-label").textContent = has ? `Step ${current + 1} of ${steps.length}` : "No steps recorded";
     q(".step-note").textContent = step ? `${step.line !== undefined ? `Line ${step.line}: ` : ""}${step.note}` : "";
+    q(".step-warn").replaceChildren(...(step?.warn ?? []).map((w) => el("li", { textContent: w })));
     drawVariables(step);
     report({ step: current, line: step?.line });
     if (stepping) api.post({ type: "toolStep", line: step?.line, values: inlineValues() });
@@ -141,28 +162,11 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
     report({ stopped: true });
   }
 
-  /** @type {Record<string, () => number | undefined>} */
-  const moves = {
-    first: () => 0,
-    back: () => current - 1,
-    // Over: the next step. A call is one step: the port doesn't trace into other functions.
-    over: () => current + 1,
-    last: () => steps.length - 1,
-  };
-
-  /** Runs to the next step on `line` (wrapping round to the start), or says the example never gets there. */
-  function runTo(/** @type {number} */ line) {
-    const after = steps.findIndex((s, i) => i > current && s.line === line);
-    const index = after >= 0 ? after : steps.findIndex((s) => s.line === line);
-    if (index >= 0) return stepTo(index);
-    q(".step-note").textContent = `Line ${line} isn't reached in this example.`;
-  }
-
   function drawVariables(/** @type {Step | undefined} */ step) {
     q(".vars").replaceChildren(
-      ...Object.entries(variables()).map(([k, v]) => {
-        const tr = el("tr", { className: step && k in step.vars ? "changed" : "" });
-        tr.append(el("td", { textContent: k }), el("td", { className: "value", textContent: fmt(v) }));
+      ...(step?.vars ?? []).map((v) => {
+        const tr = el("tr", { className: v.changed ? "changed" : "" });
+        tr.append(el("td", { textContent: v.name }), el("td", { className: "type", textContent: v.type }), el("td", { className: "value", textContent: v.value }));
         return tr;
       }),
     );
@@ -188,9 +192,19 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
   const cite = q("a.cite");
   cite.textContent = `original: ${tool.link}`;
   cite.dataset.open = tool.link;
-  q(".port").textContent = spec.code;
+  q(".port").textContent = spec.sim ? spec.sim.setup : spec.code;
+  // What the code's calls give, since they aren't stepped into.
+  const given = Object.entries(spec.sim?.returns ?? {}).filter(([, v]) => v[0] && v[0] !== "void");
+  q(".returns").hidden = !given.length;
+  q(".returns table").replaceChildren(
+    ...given.map(([name, v]) => {
+      const tr = el("tr");
+      tr.append(el("td", { textContent: `${name}(…)` }), el("td", { className: "value", textContent: v.join(", then ") }));
+      return tr;
+    }),
+  );
   q(".notes").replaceChildren(...spec.notes.map((/** @type {string} */ n) => el("li", { textContent: n })));
-  q("details").hidden = !spec.notes.length;
+  q(".simplified").hidden = !spec.notes.length;
   q(".examples").replaceChildren(
     ...spec.examples.map((/** @type {any} */ ex) => {
       const card = el("button", { className: "example" });
@@ -204,25 +218,21 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
   );
   buildControls(q(".inputs"), spec.inputs, values, set);
 
-  /** A step button or key: "stop", "cursor" (ask the extension for the editor's cursor line), or a move. */
+  /** A step button or key. */
   function act(/** @type {string} */ go) {
-    if (go === "stop") return stop();
-    if (go === "cursor") return api.post({ type: "toolCursor" });
-    const to = moves[go]?.();
-    if (to !== undefined) stepTo(to);
+    if (go === "stop") stop();
+    else if (go === "back") stepTo(current - 1);
+    else if (go === "over") stepTo(current + 1);
   }
   root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => act(/** @type {HTMLElement} */ (b).dataset.go ?? "")));
   q(".step-slider").oninput = () => stepTo(Number(q(".step-slider").value));
   // Debugger keys while the pointer or focus is in this Playground (not while typing in one of its fields).
   /** @type {Record<string, string>} */
-  const keys = {
-    ArrowRight: "over", F10: "over", F11: "over", ArrowLeft: "back",
-    F5: "last", "Ctrl+Shift+F5": "first", "Shift+F5": "stop", Escape: "stop",
-  };
+  const keys = { ArrowRight: "over", F10: "over", ArrowLeft: "back", Escape: "stop" };
   root.tabIndex = -1;
   root.addEventListener("keydown", (e) => {
     if (/** @type {HTMLElement} */ (e.target).closest("input, select")) return;
-    const go = keys[`${e.ctrlKey ? "Ctrl+" : ""}${e.shiftKey ? "Shift+" : ""}${e.key}`];
+    const go = e.ctrlKey || e.shiftKey ? undefined : keys[e.key];
     if (go && (go !== "stop" || stepping)) (act(go), e.preventDefault());
   });
 
@@ -233,10 +243,8 @@ window.CodeStudyTools.playground = (/** @type {HTMLElement} */ root, /** @type {
   return {
     set,
     goto: (/** @type {number} */ step) => stepTo(step),
-    /** A step button: "over", "back", "first", "last", "cursor", "stop". */
+    /** A step button: "over", "back", "stop". */
     step: (/** @type {string} */ go) => act(go),
-    /** The editor's cursor line, answering "To cursor". */
-    runTo,
     /** Loads worked example `index`, as if its card was clicked. */
     example: (/** @type {number} */ index) => spec.examples[index] && loadExample(spec.examples[index]),
     refresh: () => {},

@@ -4,7 +4,7 @@ import { AiToolNotFoundError, type AiProvider, type AiRunRequest } from "./provi
 
 /** What a local model is told about its tools, on top of CodeStudy's system prompt (written for Claude Code's names). */
 const TOOL_NOTE = `
-Your tools here: the codestudy review tools (list_reviews, get_review, get_diff, get_file, get_blame, get_commit,
+Your tools here: the codestudy review tools (list_reviews, get_review, get_diff, get_file, get_commit,
 add_comment, set_review_summary), and read_file, search_code and list_files for the working tree. Where the
 instructions say Read, Grep or Glob, use read_file, search_code and list_files. Call tools to check facts before
 answering; when you have what you need, answer in markdown without calling more tools.`;

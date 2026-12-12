@@ -32,6 +32,8 @@ export interface SessionMeta {
   updated: string;
   ai: string;
   trashed?: boolean;
+  /** In the Archive folder: kept, but out of the way. */
+  archived?: boolean;
   /** For explanations: the code, so the remaining section buttons still work after reopening. */
   code?: CodeSelection;
   /** The review a review answer (Review with Claude, Ask) belongs to; it shows inside that review in the sidebar. */

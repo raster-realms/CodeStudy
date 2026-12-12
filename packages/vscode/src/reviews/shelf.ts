@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { setTracked, setTrashed, type Review } from "@codestudy/core";
+import { setArchived, setTracked, setTrashed, type Review } from "@codestudy/core";
 import { requireRepo, userName } from "../repo.js";
 import type { SessionStore } from "../sessions/sessionStore.js";
 import type { Node } from "./tree.js";
@@ -51,6 +51,17 @@ export function shelfCommands(onChanged: () => void, sessions: SessionStore): vs
   return [
     vscode.commands.registerCommand("codestudy.review.track", each("track", (r, user) => setTracked(r, user, true))),
     vscode.commands.registerCommand("codestudy.review.untrack", each("untrack", (r, user) => setTracked(r, user, false))),
+    vscode.commands.registerCommand("codestudy.review.rename", async (node?: Node) => {
+      const repo = await requireRepo();
+      const [review] = pickedReviews(node);
+      if (!repo || !review) return;
+      const title = (await vscode.window.showInputBox({ prompt: "Review title", value: review.title }))?.trim();
+      if (!title || title === review.title) return;
+      await repo.store.update(review.id, (r) => (r.title = title), "rename");
+      onChanged();
+    }),
+    vscode.commands.registerCommand("codestudy.review.archive", each("archive", (r, user) => setArchived(r, user, true))),
+    vscode.commands.registerCommand("codestudy.review.unarchive", each("unarchive", (r, user) => setArchived(r, user, false))),
     vscode.commands.registerCommand("codestudy.review.trash", each("move to trash", (r) => setTrashed(r, true))),
     vscode.commands.registerCommand("codestudy.review.restore", each("restore from trash", (r) => setTrashed(r, false))),
     vscode.commands.registerCommand("codestudy.review.delete", async (node?: Node, selected?: Node[]) => {

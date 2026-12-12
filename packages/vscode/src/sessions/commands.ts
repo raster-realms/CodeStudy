@@ -36,6 +36,8 @@ export function sessionCommands(store: SessionStore): vscode.Disposable[] {
     }),
     vscode.commands.registerCommand("codestudy.session.trash", each((s) => (s.trashed = true))),
     vscode.commands.registerCommand("codestudy.session.restore", each((s) => delete s.trashed)),
+    vscode.commands.registerCommand("codestudy.session.archive", each((s) => (s.archived = true))),
+    vscode.commands.registerCommand("codestudy.session.unarchive", each((s) => delete s.archived)),
     vscode.commands.registerCommand("codestudy.session.delete", async (node?: Node, selected?: Node[]) => {
       // Only sessions already in the trash can be deleted, so nothing is lost by a mis-click.
       await deleteSessions(store, pickedSessions(node, selected).filter((s) => s.trashed));

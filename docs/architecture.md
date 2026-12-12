@@ -59,7 +59,7 @@ changed and re-renders.
 
 ```
 packages/
-  core/     @codestudy/core: types, git wrapper, history, store, blame, threads, anchors
+  core/     @codestudy/core: types, git wrapper, history, store, threads, anchors
   mcp/      @codestudy/mcp
     src/
       server.ts          builds the server from the tool groups, plus the review-changes prompt
@@ -76,7 +76,6 @@ packages/
         fileMarks.ts     Mark as Reviewed / Not Reviewed
         create.ts        New Review and the three ways to create one
         diff.ts          diff documents, Open diff, Compare Revisions
-        blame.ts         Blame This Line
       comments/
         reviewComments.ts  Comments API controller: renders threads, handles comment actions
         threadView.ts    how one thread is drawn (labels, avatars, state)
@@ -102,15 +101,15 @@ packages/
         explain/         commands.ts · prompts.ts · target.ts · scope.ts
         ask/             commands.ts      Ask Claude…: a notebook from your own question
         citations.ts     opening `path:line` references (citationPath.ts: cleaning the path up, pure)
-        why/             commands.ts · prompts.ts      Why Is This Line Like This?
-        port/            portSpec.ts · prompts.ts · runSpec.ts · language.ts (the file's language and how a port
-                         must match it): what the Playground and the Plotter share
-        playground/      commands.ts · prompts.ts · spec.ts · editorStepper.ts
-        plot/            commands.ts · prompts.ts · spec.ts
+        port/            portSpec.ts (inputs and outputs of a live tool) · language.ts (the file's language)
+        playground/      commands.ts · prompts.ts · runSim.ts · spec.ts · finder.ts · editorStepper.ts · snapshot.ts · rebuild.ts
+          sim/           the simulator (no VS Code imports): lexer · parser · ast · values · interp · builtins ·
+                         simulate.ts (the API) · build.ts (finds the repository's definitions)
+        plot/            commands.ts
     webview/             the notebook's page
       answer.css · notebook.css · answer.js · zoom.js · blocks/   the page and its block modules (tool.js hosts the live tools)
       tools/             playground.js · plot.js · tools.css: the live tools drawn inside an answer
-      shared/            ui.js (helpers, controls) · port.js (the sealed-off worker) · chart.js
+      shared/            ui.js (helpers, controls) · port.js (Playgrounds saved before 0.3) · chart.js
     test/                integration tests run inside VS Code, plus a fake Claude
     media/               icons
     build.mjs            esbuild bundling + copying KaTeX and Mermaid assets
@@ -134,7 +133,16 @@ nonce.
 | `store.ts` | `ReviewStore`: create, list, load, update (compare-and-swap), push, fetch |
 | `threads.ts` | Pure functions on a review: add thread, reply, resolve, severity, accept/dismiss, visible threads, pending suggestions |
 | `anchor.ts` | `contextHash` of the anchored lines |
-| `blame.ts` | `git blame --porcelain -M -C` parsing; `reviewsByCommit` index |
+
+### Revisions of uncommitted changes
+
+**Update** (`codestudy.review.update` → `ReviewStore.addRevision` → `nextSnapshot`) snapshots the working tree again. The new
+commit's parent is what it's compared with: the last snapshot. `revisions` gets it, `files` is the base against it, and
+the review's next ref commit has it as a parent, so it's kept and pushed. With submodules, a submodule file that changes
+for the first time is first added, as it was before, to copies of the last snapshot and of the base (`review.base` moves
+to that copy). `carryMarks` keeps the reviewed changes whose hunk ids are still there. Comments keep their own revision;
+`anchorIn` says where their lines are in a later one. The tree's Revisions rows choose what the file list shows; a single
+revision's diff has `single=1` in its URIs, which turns change marks off.
 
 ### Resolving targets
 
@@ -226,7 +234,6 @@ reviews is future work.
 | `get_review` | the whole `Review` JSON |
 | `get_diff` | `reviewId`, `path`, optional `fromRevision`/`toRevision`; defaults to base → last commit |
 | `get_file` | `revision`, `path` |
-| `get_blame` | `revision`, `path`, optional range; includes, per commit, the reviews that covered it |
 | `get_commit` | message, files and patch (truncated at 60,000 characters), plus covering reviews' summaries and non-dismissed threads |
 | `add_comment` | anchors at `revision` (default: the review's last commit); author defaults to "Claude"; always `authorKind: "ai"`, so always a suggestion; out-of-range lines return a tool error |
 | `set_review_summary` | markdown |
@@ -350,7 +357,7 @@ claude -p
   --output-format stream-json --verbose
   --session-id <new uuid> | --resume <uuid> | --no-session-persistence
   --strict-mcp-config --mcp-config <tmp>/mcp.json
-  --append-system-prompt-file <tmp>/system.md
+  --system-prompt-file <tmp>/system.md
   --tools "Read,Grep,Glob"
   --allowedTools "mcp__codestudy__*,Read,Grep,Glob"
   --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch"
@@ -361,14 +368,24 @@ claude -p
 request (about 36k tokens of context instead of about 9k, measured on a notebook cell), even though the forbidden
 ones can't be used.
 
+**Tokens.** Measured on a one-line question: 7.9k input tokens with Claude Code's own system prompt, 4.1k with ours in its
+place (`--system-prompt-file`), about 1.6k more for the CodeStudy tools, 1.4k with no tools at all. So:
+`AiRunRequest.noTools` leaves every tool out of a Playground or Plot that starts a conversation (its prompt outlines the
+types it needs), and the prompts are kept short (`test/notebook.test.ts` and `test/language.test.ts` hold them to a size).
+
 - The task prompt goes in on stdin; the working directory is the repository root.
 - `mcp.json` declares one server, `codestudy`, started as VS Code's own runtime (`process.execPath`) with
   `ELECTRON_RUN_AS_NODE=1` running the bundled `dist/mcp.mjs --repo <root>`. Users don't need Node installed.
 - `--strict-mcp-config` means the user's other MCP servers aren't loaded into these runs.
+- **Review conversations are notebooks too.** `reviews/conversations.ts` keeps every question and answer about a review
+  as a thread in it, and `openConversation` turns a saved thread back into cells (`fromComments`) without an AI run.
+  `Thread.topic` (`review` or `review:<path>`) says what an AI review covers, so `findReviewConversation` finds it when
+  the same thing is reviewed again. A reopened one starts a new AI conversation with the earlier cells sent along.
 - **One conversation per notebook.** `AiRunRequest.conversation` starts a Claude Code session under a new id
   (`--session-id`) or continues the panel's (`--resume`); `AnswerPanel.conversation` holds the id in memory only, so a
   reopened notebook starts afresh. A cell that continues sends `followUpPrompt` (the question first, the cell type's
-  guide, the length; the JSON format only until the conversation has had one structured reply), and `freshPrompt`
+  guide, the length; the guide and the JSON format only until the conversation has had such a cell:
+  `AnswerPanel.conversationKnows`), and `freshPrompt`
   (the full `cellPrompt` with the earlier cells summarised) when it starts one. If Claude Code answers "No
   conversation found", the runner retries once as a new conversation with the full prompt. Providers that don't
   continue (`continues: false`, LM Studio) always get the full prompt. Each cell keeps what was sent (`Cell.sent`),
@@ -508,29 +525,48 @@ shown as markdown, use `$` math, get facts from tools and say when something cou
 | `reviewPrompt(id, fileCount)` | Review with Claude | read diffs (or pick 15–25 files when over 40), comment only on real issues, write the summary: What changed / Risks / Where to look first |
 | `reviewFilePrompt(id, path)` | Review This File | one file's diff and context, comments on that file, no summary |
 | `cellPrompt({type, question, pinned, reviewId, history, length})` | every notebook cell but Playground and Plot | see [The notebook](#the-notebook) |
-| `whyLinePrompt(path, line, text, rev)` | Why is this line | blame → commit → follow moves → review comments |
 | `askPrompt(id, question)` | Ask | free question about a review |
 
 Code over 12,000 characters isn't inlined; the prompt gives the range and Claude reads it.
 
 **Response length.** `codestudy.ai.responseLength` (`brief` | `short` | `normal` | `detailed`) is read by
-`currentLength()` in `ai/settings.ts` on every run. `run()` appends `lengthRule(length)` to the task prompt (nothing
-for `normal`), and a cell's prompt adds a cap on list lengths (Brief: at most 3 items, Detailed: up to 8). The
+`currentLength()` in `ai/settings.ts` on every run. `run()` appends `lengthRule(length)` to a plain task prompt (nothing
+for `normal`); a cell's prompt has a cap on list lengths instead (Brief: at most 3 items, Detailed: up to 8). The
 notebook's **Length** slider writes the same setting through `setLength()`, and every open panel
 redraws its slider when the setting changes.
 
-## Ports: Examples & Playground, and the Plotter
+## The simulator: Examples & Playground, and the Plotter
 
-Both tools are built on a **port**: a JavaScript copy of some code the AI writes, defining `function run(input)`.
+Both tools run the repository's **real source text** in CodeStudy's own interpreter. The AI writes a *setup*, nothing else.
 
-**Shared parts** (`ai/port/`):
-- `portSpec.ts` (pure, unit-tested): reads the last ```json block of the answer and validates the port's part:
-  `title`, `inputs` (number with min/max/step/default/unit, boolean, or choice), `outputs`, `notes`, `code`.
-  Identifiers, ranges (defaults clamped), sizes (12 inputs, 10 outputs, 20,000 characters of code).
-- `prompts.ts`: the port's fields and rules, shared by both prompts.
-- `runSpec.ts`: a `SpecTool` describes one tool (kind, headings, prompt, parse, describe, summarize, label).
-  `runSpec()` runs the AI with `present`, so the answer shows the tool's heading and a line on it (or why no spec
-  could be made) instead of the JSON, then adds the live tool to the answer with `panel.addTool()`.
+**The interpreter** (`ai/playground/sim/`, pure TypeScript, bundled twice: in the extension, and as `dist/sim.js` for the
+page, global `CodeStudySim`):
+- `lexer.ts` splits source into tokens and applies macros and `#if`; `parser.ts` reads C-family declarations leniently
+  (what it can't read is skipped until something needs it) and parses a function's body at its first call.
+- `interp.ts` walks the tree. Values live in `Cell`s, so references, pointers and `(float*)&v` behave. `SEMANTICS` in
+  `values.ts` says what differs per language: integer sizes and overflow, what division does, whether structs are copied,
+  what reading out of bounds does. Unknown things throw `Unsupported` with the missing names, never a guess.
+- Only the studied lines are steps; what they call runs without them. A step is a line about to run: the variables then, a `note` of what it evaluates to, and `warn` for language effects.
+  Limits: 1,500 steps, 1 s per run. Reading the code is cached per `sources` array, so a slider costs only the run.
+- `test/sim.test.ts` compares it with recorded output of the same programs compiled with clang
+  (`test/fixtures/sim-cpp.json`) and with JavaScript run by node.
+
+**The setup** (`readSetup`): one code block with stand-ins, a `run(…)` whose parameters are the inputs, and comment lines:
+`// title:`, `// range: speed 0..300 step 5 km/h`, `// example: Name | what | args`,
+`// plot: Title | why | x -> y, z | compare`, `// note:`, and `// returns: name | value` (Playground): a call to `name` in the
+studied lines isn't run but gives that expression (`Interp.suggested`), which may use its parameters and run's inputs. Languages outside the C family are translated by the AI to
+C++-like code whose lines end in `//@N`, the original line; the semantics stay the original language's.
+
+**Building one** (`runSim.ts`):
+1. `studiedSource()` takes the selected code with its file; `usedDefinitions()` outlines the classes it uses, so the prompt
+   has what the AI would otherwise search for.
+2. The AI answers with a setup. `buildSimulation()` runs every example; a missing name is looked up with `git grep`
+   (`finder.ts`, at the review's revision if there is one), its file loaded, and the run repeated. A built-in or a base class
+   that stood in for something is replaced by the repository's own when it has one.
+3. If it still fails, `runner.run`'s `check` sends the exact error back once, in the same cell.
+4. `prune()` keeps only the declarations and methods the run can reach, if the results stay identical, and `simSpec()` makes
+   the spec that is saved with the session: the sources, setup, inputs, examples with their results, plots and notes.
+
 - **Live tools in the answer.** `addTool()` stores the tool (kind, label, spec, code, written summary) in the panel's
   `ToolHost` (`panel/toolHost.ts`) and appends a marker line, `<!-- codestudy-tool N -->`, to the answer's markdown.
   `blocks.ts` turns a marker that is a paragraph of its own into a `tool` block; answers render without raw HTML, so
@@ -538,33 +574,25 @@ Both tools are built on a **port**: a JavaScript copy of some code the AI writes
   tools' specs with every update; `webview/blocks/tool.js` mounts `window.CodeStudyTools[kind]` (`tools/playground.js`
   or `tools/plot.js`) into the block. Each tool builds its own DOM and looks everything up inside its root, so several
   can share the page. Tools post `toolState` (what they show, for the tests), `toolStep` and `toolStepOff`
-  (stepping in the editor) and `toolCursor` (To cursor) with their number; the extension sends `toolCall` messages to drive them in the tests. The tools
+  (stepping in the editor) with their number; the extension sends `toolCall` messages to drive them in the tests. The tools
   are saved with the study session (`meta.tools`), so a reopened session has them live again. Exports replace each
   marker with the tool's written summary (Markdown) or its rendered summary (web page), and unfold every section.
-- `webview/shared/port.js`: runs the port in a **Web Worker** made from a Blob of the spec's code plus a small
-  harness. The answer page's CSP is `default-src 'none'; script-src 'nonce-…'; worker-src blob:` (plus styles, fonts and images), so the port gets no DOM,
-  no VS Code API, no network and no `eval`. Every call has a time limit (1 s in the Playground, 3 s in the Plotter,
-  which computes many points per call); a call that exceeds it terminates the worker, fails every pending call, and
-  starts a new worker. Results are matched to calls by id. `shared/ui.js` builds the input controls.
 
-**Examples & Playground** (`ai/playground/`). The spec adds `examples` (name, kind typical/edge/failure,
-description, values, expected; older answers' `presets` are read the same way), and the port's `run` returns
-`trace`: one `{line, note, vars}` per executed step of the code itself, `line` numbered as in the file; a call is one
-step (older ports' `fn` and `depth` are read and ignored). `webview/tools/playground.js` loads the first example,
-runs the port, and shows the step's note and the variables (those the step set highlighted). Moves: Continue = the
-last step; Over = the next step; Back; Restart = the first step; To cursor (the page posts `toolCursor`, the extension
-answers with a `runTo` call carrying the editor's cursor line); Stop. A newer input change drops a stale result.
+**Examples & Playground** (`webview/tools/playground.js`) loads the first example, runs it and shows the line's note,
+warnings and variables. Moves: Step, Back, Stop. Specs saved before 0.3 have `code`, a JavaScript port by the AI, which
+`webview/shared/port.js` runs in a Web Worker without DOM or network.
 Stepping happens only in the editor: once the user steps, each step is posted to the extension (`ToolHost` keeps
 one stepper per tool, and only the one stepped last decorates; Stop posts `toolStepOff`) and `editorStepper.ts`
 queues the draws (so the file opens once and a late step can't undo a clear) and decorates the real
 file: the visible editor showing it (a working-tree file or a review diff of that path), else the working-tree file
 opened beside, with a whole-line highlight, a gutter arrow (`media/step.svg`), and `after` text for the values.
+`movedBy` (`snapshot.ts`) finds the code when lines were added or removed above it; if the code itself changed, nothing is opened.
+Opening a saved notebook builds its Playgrounds again from their setup, without the AI, if every example stops (`rebuild.ts`).
 
-**Plotter** (`ai/plot/`). The spec adds `plots`: title, why, `x` (a number input), `ys` (number outputs) and an
-optional `compare` (a boolean or choice input). The Plotter draws nothing until the user picks a suggestion. `spec.ts` drops suggestions that name unknown or unsuitable inputs or
-outputs and refuses a spec with none left. `webview/tools/plot.js` samples 120 points of `x` for each `compare` value in one
-worker call, the other inputs at their sliders, and draws them with `shared/chart.js` (axes, legend, hover crosshair;
-kept curves dashed).
+**Plotter** (`webview/tools/plot.js`). `simSpec` keeps plots of a number input against number results, with an optional
+boolean or enum input to compare; an answer with none is sent back. Nothing is drawn until the user picks one. It samples
+120 points of `x` per compared value (`simulateMany`, no steps recorded, 3 s at most), the other inputs at their sliders,
+and draws them with `shared/chart.js`.
 
 Entry points: Playground and Plot cells (`notebook/commands.ts`'s `runCell` routes them to `runPlayground` and
 `runPlot`, with the cell's question as the request when it isn't the default one), and **Examples & Playground with Claude** / **Plot with Claude**
@@ -602,11 +630,12 @@ npm run test:ext -w codestudy   # integration tests inside a real VS Code
 
 **Unit tests** (vitest):
 - core: creating each kind of review in a temporary repository, updates and history, push/fetch between two
-  clones, file history, diffs, blame, thread operations.
+  clones, file history, diffs, thread operations.
 - mcp: spawns the built CLI and drives it with a real MCP client.
 - core also: tracking, trash and permanent delete.
 - vscode: the stream-json parser, the manifest (menu commands exist, provider twins, no `||` in menus, settings
-  match the code), and the Playground spec validator.
+  match the code), the simulator (against recorded clang output), and the
+  Playground and Plot specs.
 
 **Integration tests** (`test/runTest.mjs`, `test/suite.cjs`). `@vscode/test-electron` launches VS Code (the installed
 one if found, otherwise a download) with a fresh user-data directory and `--disable-extensions`, on a temporary repo
@@ -622,7 +651,7 @@ with one review holding two AI suggestions. The suite checks, through the real c
 7. Explain opens a notebook with a typed Chat cell (references resolved, missing ones dropped, an ask-back question);
    Math, Diagram, Pseudocode and Where used cells, with the diagram really drawn; cells deleted; a reply that isn't
    JSON kept as text; token usage adds up; export writes Markdown, HTML and SVG; Examples & Playground loads its first example, records
-   steps, goes to a step's line, recomputes when an input changes, and stops a port that hangs; the Plotter draws its
+   steps, goes to a step's line, recomputes when an input changes, and stops an endless loop; the Plotter draws its
    first suggestion (one curve per compared value) and switches to another; the method is found by braces and
    highlighted; a single line gets no buttons; response length reaches the prompt; Review This File comments without
    touching the summary; the "…with AI" twins work; LM Studio runs a local model with both kinds of tools.
@@ -658,7 +687,7 @@ sources, tests and maps).
 
 ## Design rules
 
-- **Facts from tools, narration from Claude.** Call sites, history and blame come from git and search; Claude is told
+- **Facts from tools, narration from Claude.** Call sites and history come from git and search; Claude is told
   to say when it couldn't verify something.
 - **Claude can't change code.** No Bash, Edit, Write or web tools in CodeStudy runs; review changes go through MCP.
 - **AI comments are suggestions** until a human accepts them.

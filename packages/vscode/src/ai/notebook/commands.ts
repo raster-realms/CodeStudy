@@ -57,9 +57,9 @@ export async function runCell(runner: AiRunner, panel: AnswerPanel, req: RunRequ
   const length = currentLength();
   // Continuing the notebook's conversation: just the question and this cell type's needs. Starting one (a reopened
   // notebook, or a provider that doesn't continue): everything, with the earlier cells summarised.
-  const followUp = followUpPrompt({ type: req.type, question: req.question, length, pinned: panel.code, knowsFormat: panel.conversationKnowsFormat });
-  const fresh = cellPrompt({ type: req.type, question: req.question, pinned: panel.code, reviewId: panel.reviewId, history: panel.history(), length });
-  const res = await runner.run(req.question, followUp, { panel, freshPrompt: fresh, cellType: req.type, question: req.question, structured: true });
+  const followUp = followUpPrompt({ type: req.type, question: req.question, length, pinned: panel.code, knows: panel.conversationKnows });
+  const fresh = cellPrompt({ type: req.type, question: req.question, pinned: panel.code, reviewId: panel.reviewId, reviewWhere: panel.reviewThread?.where, history: panel.history(), length });
+  const res = await runner.run(req.question, followUp, { panel, freshPrompt: fresh, cellType: req.type, question: req.question, structured: true, changesReviews: !!panel.reviewId });
   if (res) await pinFocus(runner, panel, res.reply?.focus);
 }
 

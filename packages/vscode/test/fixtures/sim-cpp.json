@@ -1,0 +1,47 @@
+[
+  {
+    "name": "ints",
+    "code": "int f(int a,int b){return a/b*b+a%b-(a>>1);} int main(){ printf(\"%d %d %d\\n\", f(-7,2), -7/2, -7%2); unsigned u=0; u--; printf(\"%u %d\\n\",u, u>0); unsigned char c=250; c+=10; printf(\"%d\\n\",(int)c); short s=(short)70000; printf(\"%d\\n\",(int)s); long long big=1LL<<40; printf(\"%lld\\n\",big); int x=0x7fffffff; unsigned y=(unsigned)x+1u; printf(\"%u\\n\",y); printf(\"%d %d\\n\", -1 < 1u, 5^3); printf(\"%d\\n\", 'a'+1); return 0;}",
+    "output": "-3 -3 -1\n4294967295 1\n4\n4464\n1099511627776\n2147483648\n0 6\n98\n"
+  },
+  {
+    "name": "floats",
+    "code": "int main(){ float a=0.1f,b=0.2f; printf(\"%.9f %.9f\\n\",a+b,(double)a+b); float x=16777216.0f; x+=1.0f; printf(\"%.1f\\n\",x); int i=(int)3.99f; printf(\"%d %d\\n\",i,(int)-3.99); double d=1/2; printf(\"%.1f %.3f\\n\",d,1/2.0f); printf(\"%.6f\\n\", sqrtf(2.0f)*sqrtf(2.0f)); return 0;}",
+    "output": "0.300000012 0.300000004\n16777216.0\n3 -3\n0.0 0.500\n2.000000\n"
+  },
+  {
+    "name": "refs",
+    "code": "struct V{float x,y; V operator+(const V&o)const{return {x+o.x,y+o.y};} V&operator+=(const V&o){x+=o.x;y+=o.y;return *this;} float&operator[](int i){return i?y:x;}}; void inc(V&v){v.x++;} void no(V v){v.x=99;} V& pick(V&a,V&b,bool c){return c?a:b;} int main(){ V a{1,2}; V b=a; b.x=5; inc(a); no(a); V&r=b; r.y=7; V c=a+b; c+=a; c[0]*=2; pick(a,b,true)=c; V*p=&a; p->y-=1; (*p).x+=1; printf(\"%.1f %.1f %.1f %.1f %.1f %.1f\\n\",a.x,a.y,b.x,b.y,c.x,c.y); return 0;}",
+    "output": "19.0 10.0 5.0 7.0 18.0 11.0\n"
+  },
+  {
+    "name": "ptrs",
+    "code": "int sum(const int*b,const int*e){int s=0; while(b!=e) s+=*b++; return s;} int main(){ int a[5]={1,2,3}; a[4]=9; int*p=a+1; *p=20; p[1]=30; printf(\"%d %d %d\\n\",sum(a,a+5),(int)(&a[4]-p),*(a+4)); int m[2][3]={{1,2,3},{4,5,6}}; m[1][0]+=m[0][2]; printf(\"%d %d\\n\",m[1][0],(int)sizeof(m)); int*h=new int[3]; for(int i=0;i<3;++i)h[i]=i*i; printf(\"%d\\n\",h[2]+h[1]); delete[] h; int x=3,y=4; int*q=&x; int**qq=&q; **qq=8; *qq=&y; *q=5; printf(\"%d %d\\n\",x,y); return 0;}",
+    "output": "60 3 9\n7 24\n5\n8 5\n"
+  },
+  {
+    "name": "cls",
+    "code": "struct Shape{ virtual float area()const{return 0;} virtual ~Shape(){} float twice()const{return area()*2;} }; struct Sq:Shape{float s; Sq(float s):s(s){} float area()const override{return s*s;}}; struct Circ:Shape{float r=1; static int made; Circ(){made++;} Circ(float r):Circ(){this->r=r;} float area()const override{return 3.0f*r*r;}}; int Circ::made=0; enum Kind{A,B=5,C}; enum class E:int{X=2,Y}; const char*name(Kind k){switch(k){case A:return \"a\";case B:case C:return \"bc\";default:return \"?\";}} int main(){ Sq s(3); Circ c(2); Circ d; Shape*arr[]={&s,&c,&d}; float t=0; for(Shape*x:arr)t+=x->twice(); printf(\"%.1f %d %s %d %d\\n\",t,Circ::made,name(C),C,(int)E::Y); return 0;}",
+    "output": "48.0 2 bc 6 3\n"
+  },
+  {
+    "name": "tmpl",
+    "code": "template<typename T> T mx(T a,T b){return a>b?a:b;} template<class T,int N> struct Buf{ T d[N]; int n=0; bool push(const T&v){ if(n>=N) return false; d[n++]=v; return true;} T top()const{return d[n-1];} }; template<typename T> void sw(T&a,T&b){T t=a;a=b;b=t;} int main(){ Buf<int,2> b; int r=0; for(int i=1;i<=3;i++) r+=b.push(i*10); printf(\"%d %d %d\\n\",r,b.top(),b.n); float x=1.5f,y=2.5f; sw(x,y); printf(\"%.1f %.1f %.1f %d\\n\",x,y,mx(x,y),mx<int>(3,4)); return 0;}",
+    "output": "2 20 2\n2.5 1.5 2.5 4\n"
+  },
+  {
+    "name": "flow",
+    "code": "int fib(int n){return n<2?n:fib(n-1)+fib(n-2);} int main(){ int t=0; for(int i=0,j=10;i<j;i++,j--){ if(i==2)continue; if(i==4)break; t+=i*j; } int k=0; do{k+=3;}while(k<10); int w=100; while(w>1){w/=2; if(w%5==0)t+=w;} printf(\"%d %d %d\\n\",t,k,fib(12)); static int calls=0; auto add=[&](int v){calls+=v; return calls;}; add(2); add(3); int cp=1; auto f=[cp](int v){return cp+v;}; cp=50; printf(\"%d %d\\n\",calls,f(1)); int a=1,b=2; a=b=7; a+=b-=2; printf(\"%d %d %d\\n\",a,b,(a>b)?1:0); return 0;}",
+    "output": "105 12 144\n5 2\n12 5 1\n"
+  },
+  {
+    "name": "bits",
+    "code": "unsigned hash(const char*s){unsigned h=2166136261u; while(*s){h^=(unsigned char)*s++; h*=16777619u;} return h;} unsigned pc(unsigned v){unsigned c=0; for(;v;c++) v&=v-1; return c;} int main(){ printf(\"%u %u %u\\n\",hash(\"hello\"),pc(0xF0F0u),(0xFFu<<28)>>4); unsigned long long r=1; for(int i=0;i<5;i++) r=r*6364136223846793005ULL+1442695040888963407ULL; printf(\"%llu\\n\",r); int neg=-16; printf(\"%d %u\\n\",neg>>2,(unsigned)neg>>28); return 0;}",
+    "output": "1335831723 8 251658240\n14673421054488193520\n-4 15\n"
+  },
+  {
+    "name": "alias",
+    "code": "struct N{int v;N*next;}; N* rev(N*h){N*p=nullptr; while(h){N*n=h->next;h->next=p;p=h;h=n;} return p;} int main(){ N c{3,nullptr},b{2,&c},a{1,&b}; N*r=rev(&a); int s=0; for(N*i=r;i;i=i->next) s=s*10+i->v; printf(\"%d\\n\",s); char t[]=\"abc\"; for(char*p=t;*p;p++) *p-=32; printf(\"%s %c\\n\",t,t[1]); int i=5; int j=i+++2; printf(\"%d %d\\n\",i,j); return 0;}",
+    "output": "321\nABC B\n6 7\n"
+  }
+]

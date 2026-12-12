@@ -2,7 +2,11 @@ import * as vscode from "vscode";
 import {
   addReply,
   addThread,
+  anchorIn,
+  fileAtRevision,
+  findThread,
   makeComment,
+  setApproved,
   setCommentStatus,
   setResolved,
   setSeverity,
@@ -11,7 +15,9 @@ import {
   type Severity,
 } from "@codestudy/core";
 import { getRepo, userName } from "../repo.js";
-import { SCHEME, parseRevisionUri } from "../uris.js";
+import { leftSideLines } from "../reviews/changes.js";
+import { applyEditToWorkingTree } from "../reviews/editSuggestions.js";
+import { isRevisionUri, parseRevisionUri } from "../uris.js";
 import { SEVERITY_LABEL, createThreadView, type Avatars, type ReviewComment } from "./threadView.js";
 
 /**
@@ -54,6 +60,13 @@ export class ReviewComments implements vscode.Disposable {
       vscode.commands.registerCommand("codestudy.thread.severity", (t: vscode.CommentThread) => this.severity(t)),
       vscode.commands.registerCommand("codestudy.comment.accept", (c: ReviewComment) => this.setStatus(c, "active")),
       vscode.commands.registerCommand("codestudy.comment.dismiss", (c: ReviewComment) => this.setStatus(c, "dismissed")),
+      vscode.commands.registerCommand("codestudy.thread.followUp", (t: vscode.CommentThread) => {
+        const m = this.meta.get(t);
+        if (m) return vscode.commands.executeCommand("codestudy.conversation.followUp", m);
+      }),
+      vscode.commands.registerCommand("codestudy.comment.applyEdit", (c: ReviewComment) => this.applyEdit(c)),
+      vscode.commands.registerCommand("codestudy.comment.approveEdit", (c: ReviewComment) => this.approve(c, true)),
+      vscode.commands.registerCommand("codestudy.comment.unapproveEdit", (c: ReviewComment) => this.approve(c, false)),
     );
   }
 
@@ -81,16 +94,24 @@ export class ReviewComments implements vscode.Disposable {
   }
 
   private async render(doc: vscode.TextDocument): Promise<void> {
-    if (doc.uri.scheme !== SCHEME) return;
+    if (!isRevisionUri(doc.uri)) return;
     const ref = parseRevisionUri(doc.uri);
     if (!ref?.reviewId || !ref.revision) return;
-    const review = await (await getRepo())?.store.load(ref.reviewId);
+    const repo = await getRepo();
+    const review = await repo?.store.load(ref.reviewId);
+    // A diff's left side has the reader's reviewed changes applied: anchors (base lines) move with them.
+    const lines = await leftSideLines(doc.uri).catch(() => undefined);
+    const user = await this.author();
+    // After an update, a comment made on an earlier revision shows where its lines are now.
+    const here = repo && review ? visibleThreads(review).filter((t) => t.anchor.path === ref.path) : [];
+    const places = await Promise.all(here.map((t) => anchorIn(repo!.git, review!, t.anchor, ref.revision!).catch(() => null)));
     this.clear(doc.uri);
     if (!review) return;
-    const threads = visibleThreads(review)
-      .filter((t) => t.anchor.path === ref.path && t.anchor.revision === ref.revision)
+    const threads = here
+      .flatMap((t, i) => (places[i] ? [{ ...t, anchor: { ...t.anchor, ...places[i] } }] : []))
       .map((t) => {
-        const view = createThreadView(this.controller, doc, review.id, t, this.avatars);
+        const shown = lines ? { ...t, anchor: { ...t.anchor, startLine: lines.toApplied(t.anchor.startLine), endLine: lines.toApplied(t.anchor.endLine) } } : t;
+        const view = createThreadView(this.controller, doc, review.id, shown, this.avatars, user);
         this.meta.set(view, { reviewId: review.id, threadId: t.id });
         return view;
       });
@@ -126,11 +147,16 @@ export class ReviewComments implements vscode.Disposable {
     const { reviewId, revision, path } = ref;
     const doc = await vscode.workspace.openTextDocument(thread.uri);
     const author = await this.author();
+    // On a diff's left side (reviewed changes applied), store the base revision's lines and text.
+    const lines = await leftSideLines(thread.uri).catch(() => undefined);
+    const repo = lines && (await getRepo());
+    const fileContent = (repo && (await fileAtRevision(repo.git, revision, path))) ?? doc.getText();
+    const [startLine, endLine] = [range.start.line + 1, range.end.line + 1].map((l) => (lines ? lines.toOld(l) : l));
     // The draft thread VS Code created is replaced by the rendered, stored one.
     thread.dispose();
     await this.change(reviewId, `comment by ${author}`, (r) => {
       const comment = makeComment(author, "human", reply.text);
-      addThread(r, { path, revision, fileContent: doc.getText(), startLine: range.start.line + 1, endLine: range.end.line + 1, comment });
+      addThread(r, { path, revision, fileContent, startLine, endLine, comment });
     });
   }
 
@@ -154,6 +180,38 @@ export class ReviewComments implements vscode.Disposable {
       { placeHolder: "Thread type" },
     );
     if (picked) await this.change(m.reviewId, `mark ${picked.severity}`, (r) => setSeverity(r, m.threadId, picked.severity));
+  }
+
+  /** Approve an edit suggestion, or take your approval back. Everyone approves for themselves; files don't change. */
+  private async approve(c: ReviewComment, approved: boolean) {
+    const user = await this.author();
+    await this.change(c.reviewId, approved ? `approve edit (${user})` : `withdraw approval (${user})`, (r) =>
+      setApproved(r, c.threadId, c.commentId, user, approved),
+    );
+  }
+
+  /** Apply an edit suggestion to your working-tree file, then mark it applied (by you) and resolve its thread. */
+  private async applyEdit(c: ReviewComment) {
+    const repo = await getRepo();
+    const review = repo && (await repo.store.load(c.reviewId));
+    if (!repo || !review) return;
+    const thread = findThread(review, c.threadId);
+    const edit = thread.comments.find((x) => x.id === c.commentId)?.edit;
+    if (!edit) return;
+    try {
+      await applyEditToWorkingTree(repo, thread.anchor.path, edit);
+    } catch (e) {
+      vscode.window.showErrorMessage(`CodeStudy: ${(e as Error).message}`);
+      return;
+    }
+    const user = await this.author();
+    await this.change(c.reviewId, "apply edit suggestion", (r) => {
+      setCommentStatus(r, c.threadId, c.commentId, "active");
+      const applied = findThread(r, c.threadId).comments.find((x) => x.id === c.commentId);
+      if (applied) applied.appliedBy = user;
+      setResolved(r, c.threadId, true);
+    });
+    void vscode.window.showInformationMessage(`CodeStudy: edit applied to ${thread.anchor.path}.`);
   }
 
   private async setStatus(c: ReviewComment, status: "active" | "dismissed") {

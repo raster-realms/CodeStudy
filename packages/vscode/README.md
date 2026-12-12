@@ -30,14 +30,13 @@ well and shows the answers well; the AI does the thinking. See [Who does what](#
 - [Explain with Claude](#explain-with-claude)
 - [The notebook](#the-notebook)
 - [🧪 Examples \& Playground](#-examples--playground)
+- [How the simulator works](#how-the-simulator-works)
 - [📈 Plot](#-plot)
 - [💬 Ask anything](#-ask-anything)
 - [Code reviews](#code-reviews)
 - [Comments](#comments)
 - [The sidebar](#the-sidebar)
 - [Review with Claude](#review-with-claude)
-- [Why is this line like this?](#why-is-this-line-like-this)
-- [Blame](#blame)
 - [Ask about a review](#ask-about-a-review)
 - [More in the notebook](#more-in-the-notebook)
 - [📚 Study sessions](#-study-sessions)
@@ -58,7 +57,7 @@ well and shows the answers well; the AI does the thinking. See [Who does what](#
 | reads your code, history and diffs, with read-only tools              | finds the method or class you mean, and writes a focused prompt for the kind of answer you picked  |
 | writes the answer's content: text, formulas, diagram source, findings | asks for the answer as typed blocks, checks them, and keeps any answer that isn't in that form as text |
 | writes review comments and summaries through CodeStudy's tools        | turns `file:line` references into links that open the right file, and drops ones that don't exist  |
-| writes a JavaScript copy of a method for Playgrounds and Plots        | renders everything (Markdown, KaTeX formulas, Mermaid diagrams), and runs those copies sealed off  |
+| writes how to call a method and worked examples for Playgrounds       | renders everything (Markdown, KaTeX, Mermaid), and runs your own code in its simulator             |
 |                                                                       | stores reviews in git refs and study sessions as Markdown files                                    |
 
 CodeStudy has no server and no AI of its own. It runs your own Claude Code, or talks to LM Studio on your machine.
@@ -112,34 +111,97 @@ answer, then the next question below it.
 
 <p align="center"><img src="https://raw.githubusercontent.com/raster-realms/CodeStudy/main/docs/media/playground.png" alt="Examples and Playground for insertion sort: worked examples, the Items input, and stepping inside insertAt, with the current line and values shown in the editor"></p>
 
-Ask a 🧪 **Playground** cell in a notebook, or right-click a method → **Examples & Playground with Claude**.
+Ask a 🧪 **Playground** cell in a notebook, or run **Examples & Playground with Claude** from the command palette.
 
-- **Worked examples** as cards: typical, edge and failure cases, each with what it shows and the expected result.
+- **Worked examples** as cards: typical, edge and failure cases, each with what it shows and the result it gave.
   Click one to load it.
 - **Controls** for the method's inputs (sliders, checkboxes, dropdowns) with realistic ranges from the code. Set
   your own values any time; the outputs update instantly.
-- **Step through it in your editor, like a debugger:** Continue, Run to Cursor, Step Over, Step Back, Restart and
-  Stop, as icons like VS Code's debug toolbar (F5, F10…), or the step slider. Your real source file shows the
+- **Step through it in your editor, like a debugger:** Step (F10), Back, or the step slider. Your real source file shows the
   **current line** highlighted with an arrow, and the **values** each executed line set (`d = 4000`) as faint text
-  after it. The Playground shows what the step did and the variables (those that just changed highlighted). A call
-  is one step. **Stop** clears the editor.
-  If the file was renamed or changed since, stepping happens in a read-only copy of the code as it was explained.
-- **Honest about itself:** it runs a JavaScript copy Claude wrote, shows that copy, links to the original, and lists
-  what it simplified. Engine calls it can't copy become inputs with sensible defaults.
-- **True to your language:** the copy behaves like the original C++, C#, Java, Python, Rust, Go, shader code…, not
-  like JavaScript: integer division, overflow, 32-bit floats, values copied or shared.
-- **Sealed off:** the copy runs in a worker with no access to VS Code, your files or the network, and is stopped if
-  a run takes more than a second.
+  after it. The Playground shows what the line works out to and the variables (those that just changed highlighted).
+  **Stop** clears the editor.
+  If you've added lines above it since, it still finds the code. If the code itself changed, run the Playground again.
+- **Your own code, not a copy:** CodeStudy's simulator runs the method's real source text, with the types, functions and
+  macros it uses found in your repository. Claude writes only the few lines that call it, which you can read.
+- **One method at a time:** only the code you picked is stepped through. The functions it calls return what Claude
+  suggests for the examples, and the Playground lists those values. See [How the simulator works](#how-the-simulator-works).
+- **True to your language:** C++ references, pointers, templates, integer sizes and 32-bit floats; C# structs; Java
+  overflow; JavaScript numbers; shader vectors. It warns where the language does something easy to miss. Python, Go,
+  Rust and others are translated line by line first, and keep their own rules.
+- **Honest about itself:** it isn't a compiler. What it doesn't know it says, undefined behaviour stops the run and is
+  named, and stand-ins for engine calls are listed.
+- **Safe:** nothing is compiled or started on your computer, and a run that takes more than a second is stopped.
 - **Lives in the notebook:** it's a cell, folds away like the others, and stays live while you ask more questions
   below it. A saved study session brings it back working, without asking the AI again. The same goes for the Plotter.
 - **Ask for a particular one:** a Playground cell with your own request ("with negative numbers") builds a
   Playground around it.
 
+## How the simulator works
+
+The Playground doesn't compile your program or start it. CodeStudy has an **interpreter** of its own: it reads your
+source text and carries it out one statement at a time, writing down what happened at each line.
+
+Say you pick this method:
+
+```cpp
+float grip(float speed) {
+  float h = height_at(speed);
+  if (h > 10) return 0;
+  return speed * 0.5f - h;
+}
+```
+
+**1. Claude writes a short setup.** Not a copy of your method, only what's needed to call it:
+
+```cpp
+float run(float speed) { return grip(speed); }
+// range: speed 0..300 step 5 km/h
+// example: Typical | normal road | 120
+// example: Edge | standing still | 0
+// returns: height_at | speed / 20
+```
+
+`run`'s parameters become the sliders, and each `example` line becomes a card. A `returns` line says what a function your
+code calls gives back.
+
+**2. CodeStudy finds the rest of your code.** When the run meets a type, constant or macro it doesn't know (`vec3`,
+`MAX_GRIP`), CodeStudy searches your repository for the definition, loads that file and tries again, until everything is there.
+So `vec3` is your `vec3`, not a guess. This uses no AI.
+
+**3. It runs, line by line, with your language's rules.** In C++, `7 / 2` is `3`, a `float` has 32 bits, references and
+pointers point at real variables, and constructors and operators are yours. Other languages keep their own rules.
+
+**4. Every line of the method you picked is recorded:** the variables before it, and what it works out to
+(`6.0 > 10 → false`). Step and Back walk through that recording, so going back is as easy as going forward. Moving a
+slider runs it all again, in an instant and without the AI.
+
+**5. If the setup doesn't run,** Claude gets the exact error and corrects it once. If that fails too, you see why.
+
+**Calls aren't entered.** `height_at(speed)` is one step, and gives what the `returns` line says. These values are
+**Claude's suggestions, not results**: the Playground lists them, so you can judge them. If Claude leaves one out, your real
+function runs instead, as one step. Operators, constructors, simple getters and the standard library always run.
+
+| What you see | Where it comes from |
+|---|---|
+| The lines, conditions, sums and order of steps | Your source code, run by the simulator |
+| Types, constants, macros, operators | Your repository |
+| The example inputs and slider ranges | Suggested by Claude |
+| What the called functions return | Suggested by Claude, and listed |
+
+**Shaders** work the same way. The setup fills in the inputs and uniforms, and a texture is a colour or a small function
+of the coordinates. Nothing is drawn: you step through one pixel or vertex. There are no neighbouring pixels, so `dFdx`,
+`dFdy` and `fwidth` are 0.
+
+**What it can't do:** threads, files, the GPU, assembly, and unusual corners of a language or its library. It tells you what it
+didn't understand instead of making something up. Reading past an array or through a null pointer stops the run and is
+named. A run stops after one second, and the first 1,500 steps are kept.
+
 ## 📈 Plot
 
 <p align="center"><img src="https://raw.githubusercontent.com/raster-realms/CodeStudy/main/docs/media/plot.png" alt="Plot of a damped spring: suggested plots, position over time with a kept curve for comparison, and sliders for the other inputs"></p>
 
-Right-click a method → **Plot with Claude**, or ask a 📈 **Plot** cell in a notebook. Claude **suggests what's worth
+Ask a 📈 **Plot** cell in a notebook, or run **Plot with Claude** from the command palette. Claude **suggests what's worth
 plotting**: "grip against slip angle, per surface", "force against load". Nothing is drawn until you pick a
 suggestion:
 
@@ -148,7 +210,7 @@ suggestion:
 - **Hover** for a crosshair with each curve's value.
 - **📌 Keep curve** to compare before and after moving a slider.
 
-It uses the same sealed-off JavaScript copy as the Playground.
+The curves come from your own code, run by the same simulator as the Playground.
 
 ## 💬 Ask anything
 
@@ -171,10 +233,14 @@ A review is a named set of changes to go through, stored in your own git reposit
 | **Commit**       | one commit against its parent                                                                 |
 | **Branch**       | everything a branch changed since it split from another (e.g. `feature/drift` against `main`) |
 | **File history** | every commit that ever touched one file, following renames                                    |
+| **Uncommitted changes** | what you haven't committed yet, with your submodules' changes if you like               |
 
 - **Side-by-side diffs** for every changed file: base on the left, the review's latest version on the right.
 - **Compare any two revisions** inside a review, e.g. what commit 3 of a branch did to one file.
-- Diffs are read-only snapshots served straight from git, so they never change under you while you work.
+- **Update a review of uncommitted changes** (⟳ on its row) when you've kept working. The new changes become the next
+  revision, and **Revisions** at the top of the review switches between the original changes, each later round, and all
+  changes together. What you already reviewed stays reviewed unless it changed again.
+- Diffs show snapshots from git, so they never change under you while you work.
 
 ## Comments
 
@@ -226,17 +292,6 @@ Claude reads the review's diffs, the surrounding code and the history, then:
 You watch each step live: "Reading diff of car.cs", "Commenting on car.cs:42"… The summary opens as a notebook, so
 you can ask Claude about its findings next, and it can ask you back.
 
-## Why is this line like this?
-
-Right-click a line. Claude follows blame and the commit history (past commits that only moved or reformatted the
-line) and reads the review discussions that covered those commits. You get a short answer, the relevant history, and
-any related review discussion.
-
-## Blame
-
-Right-click → **Blame This Line**: the commit, author, date and message, and which CodeStudy review covered that
-commit, if any. Blame follows code moved between files. One click to **Ask Claude Why** or **Copy Commit**.
-
 ## Ask about a review
 
 Right-click a review → **Ask Claude about This Review** and ask anything: "Which of these changes could break save
@@ -274,7 +329,7 @@ and share, or to add to `.gitignore`) or in private VS Code storage, your choice
 ## Use it from your own Claude chat (MCP)
 
 CodeStudy includes an MCP server, so any Claude Code session (or Claude Desktop) can work with your reviews directly:
-list reviews, read diffs, files at any revision, blame and commits, add comments, write summaries.
+list reviews, read diffs, files at any revision and commits, add comments, write summaries.
 
 ```bash
 claude mcp add codestudy -- node /path/to/codestudy/packages/mcp/dist/cli.js --repo .
@@ -311,8 +366,8 @@ Each review keeps its own edit history. No server, no account, no database.
 - **Read-only AI:** the AI can read your code and history and write review comments, but it can't edit files, run
   commands or browse the web.
 - **AI comments are suggestions** until you accept them.
-- **AI-written code runs sealed off:** Playground and Plot copies run in a worker with no access to VS Code, files or
-  the network, with a time limit.
+- **Nothing is compiled or started:** Playgrounds and Plots run in CodeStudy's own simulator, which can't reach your
+  files, VS Code or the network, with a time limit.
 
 ## Requirements and install
 
@@ -324,7 +379,7 @@ Each version is also on the [Releases](https://github.com/raster-realms/CodeStud
 download (see *Other ways to install* below).
 
 Then open a project in VS Code and click the CodeStudy icon in the activity bar. CodeStudy works in projects that
-are git repositories (it keeps reviews in git, and reads blame and history from it).
+are git repositories (it keeps reviews in git, and reads history from it).
 
 - VS Code 1.95 or newer
 - For the AI features, either:
