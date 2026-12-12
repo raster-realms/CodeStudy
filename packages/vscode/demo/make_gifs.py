@@ -77,25 +77,6 @@ def make(name):
     print(f"{target}: {len(gif)} frames, {sum(holds):.1f} s, {os.path.getsize(target) / 1e6:.1f} MB, {dropped} dropped (notification)")
 
 
-def make_png(name):
-    """A screenshot: the last frame of a short take, checked like the GIFs, as docs/media/<name>.png."""
-    paths, _ = frames_of(name)
-    img = Image.open(paths[-1]).convert("RGB")
-    if not is_vscode(img) or has_toast(img):
-        print(f"{name}: not made, the last frame shows another window or a notification")
-        return
-    img = img.resize((WIDTH, round(img.height * WIDTH / img.width)), Image.LANCZOS)
-    os.makedirs(OUT, exist_ok=True)
-    target = os.path.join(OUT, f"{name}.png")
-    img.save(target, optimize=True)
-    print(f"{target}: {os.path.getsize(target) / 1e3:.0f} kB")
-
-
 if __name__ == "__main__":
-    args = sys.argv[1:]
-    if args[:1] == ["--png"]:
-        for n in args[1:]:
-            make_png(n)
-    else:
-        for n in args or sorted(os.listdir(FRAMES)):
-            make(n)
+    for n in sys.argv[1:] or sorted(os.listdir(FRAMES)):
+        make(n)

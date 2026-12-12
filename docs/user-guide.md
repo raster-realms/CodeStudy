@@ -138,7 +138,7 @@ Click the CodeStudy icon in the activity bar.
 
 | Button | Does |
 |---|---|
-| ＋ New Review… | Choose Branch, Commit or File history |
+| ＋ New Review… | Choose Branch, Commit, File history or Uncommitted changes |
 | ⟳ Refresh | Reload the list (it also refreshes by itself when reviews change) |
 | View as List / View as Tree | Show a review's files in their folders (the default) or as one list of paths |
 
@@ -186,7 +186,7 @@ The sidebar works like a mailbox: five folders, always shown, each with its coun
 **Study sessions:** every finished AI answer is saved automatically as a Markdown file and kept until you delete it
 from the Trash. Questions about a review aren't study sessions: they're kept in the review itself (see
 [Ask Claude about a review](#10-ask-claude-about-a-review)); answers about code (Explain, Examples &
-Playground, Plot, Why) are listed under **📚 Study sessions**. If a review is deleted, its answers move to Study
+Playground, Plot) are listed under **📚 Study sessions**. If a review is deleted, its answers move to Study
 sessions. Click one to reopen the notebook with every cell, its diagrams, formulas, live Playgrounds and Plotters
 and token usage, without running the AI again, and keep asking. Right-click: **Rename**,
 **Move to Trash**; in the Trash, **Restore** or **Delete Permanently**. The setting **CodeStudy › Study sessions ›

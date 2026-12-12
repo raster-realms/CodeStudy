@@ -10,7 +10,6 @@ export type ToolMessage =
   | { type: "toolStep"; index: number; line?: number; values: Record<string, string> }
   /** Stop stepping: clear the editor. */
   | { type: "toolStepOff"; index: number }
-  /** "To cursor": the tool wants the line the editor's cursor is on. */
 ;
 
 /**
@@ -26,6 +25,7 @@ export class ToolHost implements vscode.Disposable {
     private readonly extensionUri: vscode.Uri,
     /** Calls a tool on the page: { index, call, args } (blocks/tool.js routes it). */
     private readonly call: (index: number, call: string, args: unknown[]) => void,
+    private readonly column: () => vscode.ViewColumn | undefined,
   ) {}
 
   /** Adds a tool; returns the marker to put in the answer where it's drawn. */
@@ -87,7 +87,7 @@ export class ToolHost implements vscode.Disposable {
   /** What shows tool `index`'s steps in the editor. */
   private stepper(index: number): EditorStepper {
     let stepper = this.steppers.get(index);
-    if (!stepper) this.steppers.set(index, (stepper = new EditorStepper(this.extensionUri, this.tools[index].code)));
+    if (!stepper) this.steppers.set(index, (stepper = new EditorStepper(this.extensionUri, this.tools[index].code, this.column)));
     return stepper;
   }
 

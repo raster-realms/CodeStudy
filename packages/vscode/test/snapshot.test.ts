@@ -11,6 +11,16 @@ describe("stepping when the code moved", () => {
     expect(holdsCode("", 2, "x")).toBe(false);
   });
 
+  it("knows a method by the range VS Code gives it: without its indentation, or the rest of its last line", () => {
+    const inside = "namespace math {\n  float twice(float x)\n  {\n    return 2 * x;\n  }\n}\n";
+    const method = "float twice(float x)\n  {\n    return 2 * x;\n  }";
+    expect(holdsCode(inside, 2, method)).toBe(true);
+    expect(movedBy(`// new\n${inside}`, 2, method)).toBe(1);
+    expect(movedBy(inside.replace("2 *", "3 *"), 2, method)).toBeUndefined();
+    expect(holdsCode("export const f = () => {\n  return 1;\n};", 1, "f = () => {\n  return 1;\n}")).toBe(true);
+    expect(holdsCode("  return 2;", 1, "return 2;")).toBe(true);
+  });
+
   it("finds it where it is now, the nearest place if there are several", () => {
     const code = "function speed() {\n  return 2;\n}";
     expect(movedBy(file, 2, code)).toBe(0);

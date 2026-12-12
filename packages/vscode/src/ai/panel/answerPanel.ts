@@ -122,7 +122,7 @@ export class AnswerPanel {
   ) {
     this.sessionId = sessionId;
     AnswerPanel.open.add(this);
-    this.tools = new ToolHost(extensionUri, (index, call, args) => void this.panel.webview.postMessage({ type: "toolCall", index, call, args }));
+    this.tools = new ToolHost(extensionUri, (index, call, args) => void this.panel.webview.postMessage({ type: "toolCall", index, call, args }), () => this.panel.viewColumn);
     const roots = ["webview", "dist"].map((p) => vscode.Uri.joinPath(extensionUri, ...p.split("/")));
     this.panel = vscode.window.createWebviewPanel("codestudy.answer", title, vscode.ViewColumn.Beside, {
       enableScripts: true,

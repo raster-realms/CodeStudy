@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { getRepo } from "../../repo.js";
 import type { ToolLink } from "../../sessions/sessionFile.js";
-import { codeFinder } from "./finder.js";
+import { codeFinder, repoHolding } from "./finder.js";
 import { alwaysStops, rebuildPlayground } from "./rebuild.js";
 import { summarizePlayground, type SimSpec } from "./spec.js";
 import type { CodeSelection } from "../explain/prompts.js";
@@ -43,11 +43,12 @@ export function playgroundCommands(runner: AiRunner): vscode.Disposable[] {
 /** Builds a saved notebook's Playgrounds again when they can't run any more (see rebuild.ts). Returns whether any changed. */
 export async function repairPlaygrounds(tools: ToolLink[]): Promise<boolean> {
   const broken = tools.filter((t) => t.kind === "playground" && alwaysStops(t.spec as Partial<SimSpec>));
-  const repo = broken.length ? await getRepo() : undefined;
-  if (!repo) return false;
+  if (!broken.length) return false;
   return vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: "CodeStudy: updating a saved Playground" }, async () => {
     let changed = false;
     for (const t of broken) {
+      const repo = (await repoHolding(t.code)) ?? (await getRepo());
+      if (!repo) continue;
       const spec = await rebuildPlayground(t.spec as SimSpec, t.code, codeFinder(repo, t.code.revision)).catch(() => undefined);
       if (!spec) continue;
       Object.assign(t, { spec, summary: summarizePlayground(spec) });

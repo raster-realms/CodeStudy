@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
-import { getRepo } from "../../repo.js";
 import { parseRevisionUri } from "../../uris.js";
+import { repoHolding } from "./finder.js";
 import { movedBy } from "./snapshot.js";
 
 /**
@@ -18,6 +18,8 @@ export class EditorStepper implements vscode.Disposable {
     extensionUri: vscode.Uri,
     /** The code the Playground steps through, its file relative to the repository. */
     private readonly code: { path: string; startLine: number; code: string },
+    /** The editor column the notebook is in: the file opens in another one, so it doesn't cover the Playground. */
+    private readonly notebookColumn: () => vscode.ViewColumn | undefined,
   ) {
     this.current = vscode.window.createTextEditorDecorationType({
       isWholeLine: true,
@@ -95,16 +97,10 @@ export class EditorStepper implements vscode.Disposable {
   private async findEditor(): Promise<vscode.TextEditor | undefined> {
     this.editor = this.visibleEditor();
     if (this.editor) return this.editor;
-    const open = (doc: vscode.TextDocument) => vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preserveFocus: true });
-    const repo = await getRepo();
-    if (repo) {
-      try {
-        const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.Uri.file(repo.root), this.code.path));
-        if (this.moved(doc) !== undefined) return (this.editor = await open(doc));
-      } catch {
-        // The file isn't in the working tree any more (renamed or deleted).
-      }
-    }
+    const viewColumn = this.notebookColumn() === vscode.ViewColumn.One ? vscode.ViewColumn.Two : vscode.ViewColumn.One;
+    const open = (doc: vscode.TextDocument) => vscode.window.showTextDocument(doc, { viewColumn, preserveFocus: true });
+    const repo = await repoHolding(this.code);
+    if (repo) return (this.editor = await open(await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.Uri.file(repo.root), this.code.path))));
     if (!this.told) {
       this.told = true;
       void vscode.window.showInformationMessage(

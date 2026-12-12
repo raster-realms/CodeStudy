@@ -82,7 +82,7 @@ async function generate() {
 
   // A Playground for insertion sort, and a Plot for the spring: saved as sessions to replay.
   await tidy();
-  await open("sorting.ts", 3);
+  await open(...INSERT_AT);
   await run("codestudy.claude.playground");
   await tidy();
   await open("spring.ts", 7);
@@ -94,6 +94,9 @@ async function generate() {
   fs.cpSync(made, savedSessions, { recursive: true });
   console.log(`demo: saved ${fs.readdirSync(savedSessions).length} sessions`);
 }
+
+/** The code of the Playground: inside insertAt, where there's a loop to step through. */
+const INSERT_AT = ["sorting.ts", 10];
 
 async function replay(kind, file, line) {
   await tidy();
@@ -107,8 +110,8 @@ async function replay(kind, file, line) {
 }
 
 async function recordPhase() {
-  // The Playground: load an example, then step through it in the editor, into insertAt and back out.
-  await replay("playground", "sorting.ts", 3);
+  // The Playground: load an example, then step through it in the editor.
+  await replay("playground", ...INSERT_AT);
   const pg = () => run("codestudy._playground");
   await waitFor(async () => (await pg())?.steps > 0, "the Playground to run");
   const examples = (await pg()).examples;
@@ -148,15 +151,16 @@ async function recordPhase() {
   });
 }
 
-/** Makes the Playground session again (a real Claude run), replacing the saved one. */
-async function regeneratePlayground() {
+/** Makes the Playground or Plot session again (a real Claude run), replacing the saved one. */
+async function regenerate(kind, file, line) {
   await tidy();
-  await open("sorting.ts", 3);
-  await run("codestudy.claude.playground");
+  await open(file, line);
+  await run(`codestudy.claude.${kind}`);
+  if (!(await answer())?.tools?.length) throw new Error(`no ${kind}: ${(await answer())?.statusText}`);
   const made = path.join(repo, ".codestudy", "sessions");
-  for (const f of fs.readdirSync(savedSessions).filter((f) => f.includes("playground"))) fs.rmSync(path.join(savedSessions, f));
+  for (const f of fs.readdirSync(savedSessions).filter((f) => f.includes(kind))) fs.rmSync(path.join(savedSessions, f));
   for (const f of fs.readdirSync(made)) fs.cpSync(path.join(made, f), path.join(savedSessions, f));
-  console.log(`demo: playground session replaced`);
+  console.log(`demo: ${kind} session replaced`);
 }
 
 /** You drive: a tidy window with the examples and the saved sessions, open until you close it. */
@@ -168,15 +172,15 @@ async function manual() {
   await new Promise(() => {});
 }
 
-/** A still: records half a second; make_gifs.py --png keeps its last frame. */
+/** A still of this VS Code's own window, whatever is in front of it on the screen, as docs/media/<name>.png. */
 async function shot(name) {
   if (only.length && !only.includes(name)) return;
   await run("notifications.clearAll");
   await sleep(1200);
-  fs.writeFileSync(flag, JSON.stringify({ name, fps: 4 }));
-  await sleep(1600);
-  fs.rmSync(flag, { force: true });
-  await sleep(900);
+  // run.mjs takes it, and removes the request when it's done.
+  const request = path.join(control, "shot.txt");
+  fs.writeFileSync(request, name);
+  await waitFor(() => !fs.existsSync(request), `the ${name} screenshot`, 20_000);
 }
 
 /** The screenshots to take (DEMO_ONLY, e.g. "explain,plot"); all when empty. */
@@ -202,7 +206,7 @@ async function shots() {
   await shot("explain");
 
   // Examples & Playground: stepping inside insertAt, shown in the editor.
-  await replay("playground", "sorting.ts", 3);
+  await replay("playground", ...INSERT_AT);
   await waitFor(async () => (await run("codestudy._playground"))?.steps > 0, "the Playground to run");
   for (const go of ["over", "over", "over", "over", "over"]) {
     await run("codestudy._playgroundMove", go);
@@ -235,6 +239,7 @@ exports.run = async () => {
   if (phase === "manual") return manual();
   if (phase === "generate") await generate();
   else if (phase === "explain") await explainScene();
-  else if (phase === "playground") await regeneratePlayground();
+  else if (phase === "playground") await regenerate("playground", ...INSERT_AT);
+  else if (phase === "plot") await regenerate("plot", "spring.ts", 7);
   else await recordPhase();
 };

@@ -333,6 +333,34 @@ exports.run = async function run() {
   assert.equal(ed.selection.end.line, 2, "to its closing brace");
   console.log("ok - Explain finds and highlights the method");
 
+  // 7c2. A method inside something else is indented, and its range starts after the indentation: stepping still finds it.
+  {
+    const file = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "wheel.ts");
+    await vscode.workspace.fs.writeFile(file, Buffer.from("// A wheel.\n  function speed() {\n    return 2;\n  }\n"));
+    const symbols = vscode.languages.registerDocumentSymbolProvider({ pattern: "**/wheel.ts" }, {
+      provideDocumentSymbols: () => [new vscode.DocumentSymbol("speed", "", vscode.SymbolKind.Function, new vscode.Range(1, 2, 3, 3), new vscode.Range(1, 11, 1, 16))],
+    });
+    const wheel = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file), { viewColumn: vscode.ViewColumn.One });
+    wheel.selection = new vscode.Selection(2, 4, 2, 4);
+    await vscode.commands.executeCommand("codestudy.claude.playground");
+    await waitFor(async () => (await playground())?.steps > 0, "the indented method to run");
+    await vscode.commands.executeCommand("codestudy._playgroundStep", 1);
+    await waitFor(async () => /\/wheel\.ts$/.test((await vscode.commands.executeCommand("codestudy._playgroundEditorStep"))?.editor ?? ""), "stepping in an indented method");
+    await vscode.commands.executeCommand("codestudy._playgroundMove", "stop");
+    // The notebook alone in the first column: the file opens beside it, so its buttons stay in view.
+    await vscode.commands.executeCommand("workbench.action.joinAllGroups");
+    await vscode.commands.executeCommand("workbench.action.closeOtherEditors");
+    for (const tab of vscode.window.tabGroups.all.flatMap((g) => g.tabs)) if (!(tab.input instanceof vscode.TabInputWebview)) await vscode.window.tabGroups.close(tab);
+    await vscode.commands.executeCommand("codestudy._playgroundStep", 1);
+    await waitFor(() => vscode.window.visibleTextEditors.some((e) => e.document.uri.path.endsWith("/wheel.ts")), "the file to open again");
+    assert.ok(vscode.window.tabGroups.all.some((g) => g.activeTab?.input instanceof vscode.TabInputWebview), "the notebook is still in view");
+    await vscode.commands.executeCommand("codestudy._playgroundMove", "stop");
+    symbols.dispose();
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await vscode.workspace.fs.delete(file);
+  }
+  console.log("ok - stepping in an indented method");
+
   // 7d. One line: a notebook about that line.
   ed = await vscode.window.showTextDocument(doc);
   ed.selection = new vscode.Selection(1, 2, 1, 9);

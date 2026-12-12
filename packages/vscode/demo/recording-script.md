@@ -29,11 +29,11 @@ Keep each scene to 15–30 seconds; move the mouse slowly, pause a second after 
 
 ## 3. Examples & Playground (about 30 s)
 
-1. Open `sorting.ts`. Either right-click inside `insertionSort` → **🧪 Examples & Playground with Claude**, or open the
+1. Open `sorting.ts`. Either put the cursor in `insertAt` and run **🧪 Examples & Playground with Claude** from the command palette, or open the
    saved session from **📚 Study sessions**.
 2. Click the **Reversed** example card, then change the Items box to `4, 3, 2, 1`.
-3. Press **Step Over** a few times; show the values after the lines.
-4. **Step Back** once, then put the cursor on the last line of the loop in the editor and press **Run to Cursor**.
+3. Press **Step** a few times; show the arrow and the values after the lines.
+4. **Back** once, then drag the step slider.
 5. **Stop**: the editor clears.
 
 ## 4. Plot (about 20 s)

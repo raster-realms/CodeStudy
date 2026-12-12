@@ -6,7 +6,7 @@
 <p align="center">Code review and code understanding for VS Code, with AI on top.</p>
 
 <p align="center">
-Review commits and branches. Study any method in a notebook of questions: chat, math, pseudocode, diagrams. Step through worked examples like a debugger. Plot what the code does
+Review commits, branches and uncommitted changes. Study any method in a notebook of questions: chat, math, pseudocode, diagrams. Step through worked examples like a debugger. Plot what the code does
 </p>
 
 <p align="center">
@@ -109,7 +109,7 @@ answer, then the next question below it.
 
 ## 🧪 Examples & Playground
 
-<p align="center"><img src="https://raw.githubusercontent.com/raster-realms/CodeStudy/main/docs/media/playground.png" alt="Examples and Playground for insertion sort: worked examples, the Items input, and stepping inside insertAt, with the current line and values shown in the editor"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/raster-realms/CodeStudy/main/docs/media/playground.png" alt="Examples and Playground for insertAt: worked examples, the inputs, the Back, Step and Stop buttons, and the current line with its values shown in the editor"></p>
 
 Ask a 🧪 **Playground** cell in a notebook, or run **Examples & Playground with Claude** from the command palette.
 
@@ -199,7 +199,7 @@ named. A run stops after one second, and the first 1,500 steps are kept.
 
 ## 📈 Plot
 
-<p align="center"><img src="https://raw.githubusercontent.com/raster-realms/CodeStudy/main/docs/media/plot.png" alt="Plot of a damped spring: suggested plots, position over time with a kept curve for comparison, and sliders for the other inputs"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/raster-realms/CodeStudy/main/docs/media/plot.png" alt="Plot of a damped spring: suggested plots, position over time with a kept curve to compare with, and sliders for the other inputs"></p>
 
 Ask a 📈 **Plot** cell in a notebook, or run **Plot with Claude** from the command palette. Claude **suggests what's worth
 plotting**: "grip against slip angle, per surface", "force against load". Nothing is drawn until you pick a
@@ -249,11 +249,11 @@ A review is a named set of changes to go through, stored in your own git reposit
 - **Resolve and reopen** threads; replying to a resolved thread reopens it.
 - **AI suggestions:** comments Claude writes arrive as ✨ suggestions. **Accept** turns one into a normal comment;
   **Dismiss** hides it but keeps it in the review's history.
-- Every change is saved to the review in git immediately.
+- Every change is saved to the review in git immediately. Others see it after you [sync](#sharing-reviews-with-your-team).
 
 ## The sidebar
 
-Click the CodeStudy icon in the activity bar. It works like a mailbox: four folders, always shown with counts.
+Click the CodeStudy icon in the activity bar. It works like a mailbox: five folders, always shown with counts.
 
 ```
 📌 Tracking          1
@@ -264,17 +264,19 @@ Click the CodeStudy icon in the activity bar. It works like a mailbox: four fold
       ├─ ✓ Reviewed            3
       └─ 💬 Questions & AI reviews  2
 📚 Study sessions   12
+🗄 Archive           3
 🗑 Trash             2
 ```
 
-- **＋ New Review**, ✨ **Review with Claude** and ⟳ **Refresh** in the title bar.
+- **＋ New Review**, 💬 **Ask Claude…**, ⟳ **Refresh** and **⇅ Sync Reviews with Team** in the title bar. With submodules, the
+  sidebar shows one repository at a time, and **Switch Repository** picks which.
 - **Colour-coded reviews:** teal ✨ = AI suggestions waiting, yellow = open threads, green = all resolved.
 - **✅ Mark files as reviewed:** they move into the review's **✓ Reviewed** folder, so the files still to look at stay
   on top. The review shows your progress ("3/10 reviewed"). Marks are personal: they don't change anyone else's view.
 - **💬 Comment counts** on every file, and how many of its threads are still open.
 - **💬 Questions & AI reviews:** a review's own Claude answers (Review with Claude, Review This File, Ask) are kept
-  inside that review, ready to reopen. 📚 Study sessions holds the answers about code (Explain, Playground, Plot, Why).
-- **📌 Track** a review to pin it in **Tracking**. Tracking is personal too.
+  inside that review, ready to reopen. 📚 Study sessions holds the answers about code (Explain, Playground, Plot).
+- **📌 Track** a review to pin it in **Tracking**, or **🗄 Archive** one you've finished. Both are personal too.
 - **🗑 Trash** reviews and study sessions you're done with. From the Trash: **Restore**, **Delete Permanently**
   (after a confirmation), or **Empty Trash**.
 - Select several rows with Ctrl/Shift+click to mark, track, trash or restore them together.
@@ -339,14 +341,48 @@ Then ask: "Review CodeStudy review cr-1a2b3c4d". Comments made this way show up 
 
 ## Sharing reviews with your team
 
-Reviews are stored as git refs (`refs/codestudy/reviews/*`) inside your repository, so they travel with your code:
+Press **⇅ Sync Reviews with Team** in the sidebar's title bar. It brings in everyone's reviews, adds yours, and that's it:
+no server, no account, no database. Your git remote (GitHub, GitLab, any other) is the meeting point.
 
-```bash
-git push origin "refs/codestudy/reviews/*:refs/codestudy/reviews/*"
-git fetch origin "+refs/codestudy/reviews/*:refs/codestudy/reviews/*"
-```
+**Where a review lives.** In your repository's git data, under its own name (`refs/codestudy/reviews/<id>`), next to your
+branches but on none of them. So reviews never show up in your files or your commits, and a normal `git push` or `git pull` **doesn't
+move them**: only Sync does. Every comment, reply and mark is saved there as you make it, with its history.
 
-Each review keeps its own edit history. No server, no account, no database.
+**What Sync does,** in order:
+
+1. **Fetches** the reviews on the remote. Nothing of yours changes yet.
+2. **Merges** them, one review at a time:
+
+   | The review… | What happens |
+   |---|---|
+   | is new to you | it appears in your sidebar |
+   | changed only on their side | yours is brought up to date |
+   | changed only on your side | yours is kept, and sent |
+   | changed on both sides | the two are merged |
+
+3. **Pushes** the result, so your team gets it at their next Sync. It never overwrites: if someone else pushed in that moment,
+   it says so, and you sync again.
+
+**Merging keeps everyone's work.** Comments and replies from both sides are joined. Reviewed marks, approvals, tracking and
+archive are kept per person. Where there can only be one value, such as a review's title or whether a thread is resolved, the side that
+changed it wins; if both did, the newer one.
+
+**Fetch Reviews from Team** (in the title bar's `…` menu) does steps 1 and 2 only: you get their reviews and send nothing.
+
+Good to know:
+
+- **Nothing syncs by itself.** Until you press Sync, your reviews and comments stay on your computer.
+- **It sends all the reviews** of the repository the sidebar shows, not only the open one. A submodule has reviews of its own: switch to it
+  and sync there too.
+- **Reviews of uncommitted changes include that code.** Sync sends the snapshot with the review, so anyone who can read the remote
+  can read it, even though you haven't committed it. To keep it to yourself, don't sync that repository, or delete the review for good first.
+- **For commit and branch reviews, push the branch too,** or your teammates can't open the diffs.
+- **The trash is shared; deleting isn't.** A review in the Trash is in everyone's Trash. **Delete Permanently** removes only your
+  copy: if it was synced before, the next Sync brings it back.
+- **Study sessions aren't part of it.** They're files in `.codestudy/sessions/`: commit them to share them.
+- **Which remote:** `origin`, or your only one. The setting **Sharing › Remote** picks another.
+
+Your teammates need CodeStudy, and access to the repository: read access to get reviews, push access to send theirs.
 
 ## Settings
 
@@ -357,12 +393,13 @@ Each review keeps its own edit history. No server, no account, no database.
 | **Claude Path / Model**       | where the `claude` program is, and the model for CodeStudy's runs         |
 | **LM Studio URL / Model**     | where LM Studio's server runs, and which loaded model to use              |
 | **Accent Colour**             | the colour of the notebook, Playground and Plotter                        |
+| **Sharing › Remote**          | the git remote Sync uses (empty: `origin`, or your only one)              |
 | **Study sessions › Location** | in the repository, or private to you                                      |
 
 ## Privacy and safety
 
 - **Your own AI:** CodeStudy runs your own Claude Code under your own account, or a local model. CodeStudy has no
-  server and sends nothing anywhere itself.
+  server. Your reviews leave your computer only when you press Sync, to your own git remote.
 - **Read-only AI:** the AI can read your code and history and write review comments, but it can't edit files, run
   commands or browse the web.
 - **AI comments are suggestions** until you accept them.
