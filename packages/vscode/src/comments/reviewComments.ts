@@ -64,6 +64,10 @@ export class ReviewComments implements vscode.Disposable {
         const m = this.meta.get(t);
         if (m) return vscode.commands.executeCommand("codestudy.conversation.followUp", m);
       }),
+      vscode.commands.registerCommand("codestudy.thread.openChat", (t: vscode.CommentThread) => {
+        const m = this.meta.get(t);
+        if (m) return vscode.commands.executeCommand("codestudy.conversation.open", m);
+      }),
       vscode.commands.registerCommand("codestudy.comment.applyEdit", (c: ReviewComment) => this.applyEdit(c)),
       vscode.commands.registerCommand("codestudy.comment.approveEdit", (c: ReviewComment) => this.approve(c, true)),
       vscode.commands.registerCommand("codestudy.comment.unapproveEdit", (c: ReviewComment) => this.approve(c, false)),

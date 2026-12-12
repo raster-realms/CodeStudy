@@ -504,7 +504,12 @@ afresh, in the same conversation.
 
 **About specific lines.** In a review diff, select the lines (or put the cursor on one), right-click → **💬 Ask about
 These Lines**. The question becomes a ❓ comment thread on those lines with Claude's answer as a reply, visible to
-everyone in the diff. The ✨ button on the thread asks a follow-up; reply in the thread like any comment.
+everyone in the diff. Reply in the thread like any comment.
+
+**Continue in Chat.** Every thread Claude wrote in, and every ❓ question, has a 💬 button in its header. It opens the thread
+as a notebook again, without running Claude, pinned to the method the lines are in. All the cell types work there: Chat,
+Math, Pseudocode, Diagram, Where used, Playground and Plot. What you ask and the answers are added to the thread. A live
+Playground or Plot stays in the notebook; the thread keeps it in writing. Other threads have ✨ **Ask a Follow-up** instead.
 
 Answers saved before this version stay listed in the review's **Questions & AI reviews** folder.
 
@@ -699,6 +704,7 @@ Open **Settings** and search for `CodeStudy`.
 | Rename…, Archive / Move Out of Archive | review row right-click; 🗄 on review and session rows | | | |
 | Ask about These Lines | | in review diffs | | |
 | Ask a Follow-up, Reply | conversation rows | | | ✨ thread header |
+| Continue in Chat | | | | 💬 thread header, where Claude wrote or it's a question |
 | Switch Repository (Submodules)… | submodule icon in title (only with submodules) | | | |
 | Track / Stop Tracking, Move to Trash | 📌 🗑 review row, right-click | | | |
 | Restore from Trash, Delete Permanently | ↺ ✕ review row in Trash, right-click | | | |

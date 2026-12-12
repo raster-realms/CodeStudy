@@ -17,6 +17,7 @@ import type { AiRunner, RunResult } from "../ai/runner.js";
 import { getRepo, userName } from "../repo.js";
 import { parseRevisionUri } from "../uris.js";
 import { leftSideLines } from "./changes.js";
+import { threadCode } from "./threadCode.js";
 
 /**
  * Questions about a review live in the review, not in study sessions: a question about the review as a whole is a
@@ -173,20 +174,28 @@ export function conversationCommands(runner: AiRunner, onChanged: () => void): v
     const thread = review?.threads.find((t) => t.id === threadId);
     return review && thread ? { review, thread } : undefined;
   };
+  /** Opens a thread's notebook, with the code its lines are in: every kind of cell can work on it. */
+  const openThread = async ({ review, thread }: { review: Review; thread: Thread }) => {
+    const panel = openConversation(runner, review, thread);
+    const repo = panel.code ? null : await getRepo();
+    const code = repo && (await threadCode(repo, review, thread).catch(() => undefined));
+    if (code && !panel.code) panel.pin(code);
+    return panel;
+  };
   const followUp = async (arg?: Parameters<typeof load>[0], asked?: string) => {
     const found = await load(arg);
     if (!found) return;
     const question = (asked ?? (await vscode.window.showInputBox({ prompt: `Ask ${runner.aiName} a follow-up`, ignoreFocusOut: true })))?.trim();
     if (!question) return;
-    const panel = openConversation(runner, found.review, found.thread);
+    const panel = await openThread(found);
     if (panel.running) return void vscode.window.showInformationMessage(`CodeStudy: ${runner.aiName} is still answering in this conversation.`);
     await panel.run({ type: "chat", question });
   };
 
   return [
-      vscode.commands.registerCommand("codestudy.conversation.open", async (node?: { review: Review; thread: Thread }) => {
+      vscode.commands.registerCommand("codestudy.conversation.open", async (node?: Parameters<typeof load>[0]) => {
         const found = await load(node);
-        if (found) openConversation(runner, found.review, found.thread);
+        if (found) await openThread(found);
       }),
       vscode.commands.registerCommand("codestudy.conversation.followUp", followUp),
       vscode.commands.registerCommand("codestudy.conversation.reply", async (node?: { review: Review; thread: Thread }) => {

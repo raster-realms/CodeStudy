@@ -54,7 +54,9 @@ export function createThreadView(
   const comments = visibleComments(t).map((c) => new ReviewComment(c, avatars[c.authorKind], reviewId, t.id, user));
   const thread = controller.createCommentThread(doc.uri, range, comments);
   thread.label = SEVERITY_LABEL[t.severity] + (t.resolved ? " · ✅ resolved" : "");
-  thread.contextValue = t.resolved ? "resolved" : "open"; // the thread menus key off it
+  // The thread menus key off it. With ".chat" (the AI wrote in it, or it's a question) it can be opened as a notebook.
+  const chat = t.severity === "question" || visibleComments(t).some((c) => c.authorKind === "ai");
+  thread.contextValue = (t.resolved ? "resolved" : "open") + (chat ? ".chat" : "");
   thread.state = t.resolved ? vscode.CommentThreadState.Resolved : vscode.CommentThreadState.Unresolved;
   thread.collapsibleState = t.resolved ? vscode.CommentThreadCollapsibleState.Collapsed : vscode.CommentThreadCollapsibleState.Expanded;
   thread.canReply = true;

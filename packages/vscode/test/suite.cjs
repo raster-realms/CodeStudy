@@ -72,7 +72,7 @@ exports.run = async function run() {
   assert.equal(magicStored.resolved, true);
   const resolved = await waitFor(async () => {
     const t = await byBody("Magic number?");
-    return t && t.contextValue === "resolved" && t.comments.length === 2 ? t : null;
+    return t && t.contextValue === "resolved.chat" && t.comments.length === 2 ? t : null;
   }, "the resolved thread to re-render");
   assert.equal(resolved.label, "📝 Note · ✅ resolved");
   assert.equal(resolved.comments[0].label, "✨ AI");
@@ -421,6 +421,33 @@ exports.run = async function run() {
   assert.equal(continued.comments.length, kept.comments.length + 2, "question and answer added to the conversation");
   assert.equal((await conversations()).length, threadCount, "no second conversation");
   console.log("ok - a file's saved review reopens and continues");
+
+  // 7e3. Continue in Chat on a comment Claude wrote: its thread opens as a notebook, without an AI run, on the method its
+  //      lines are in, so every kind of cell works. What's asked there lands in the thread.
+  {
+    await vscode.window.showTextDocument(doc);
+    const finding = await waitFor(() => byBody("File finding"), "Claude's comment to render");
+    assert.equal(finding.contextValue, "open.chat", "the button shows");
+    assert.equal((await byBody("Rename to maxSpeed?")).contextValue, "open", "not on a thread between people");
+    const before = fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8");
+    await vscode.commands.executeCommand("codestudy.thread.openChat", finding);
+    answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+    assert.match(answer.markdown, /File finding/);
+    assert.equal(answer.pinned, "car.ts:1-3", "pinned the method around the comment");
+    assert.equal(fs.readFileSync(process.env.CODESTUDY_FAKE_LOG, "utf8"), before, "no AI run");
+    const thread = async () => (await store.load(reviewId)).threads.find((t) => t.comments[0].body === "File finding");
+    const had = (await thread()).comments.length;
+    await vscode.commands.executeCommand("codestudy._cellRun", "chat", "Is that a real problem?");
+    assert.equal((await thread()).comments.length, had + 2, "question and answer are in the thread");
+    await vscode.commands.executeCommand("codestudy._cellRun", "playground", "Examples & Playground");
+    answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
+    assert.deepEqual(answer.cells.at(-1).blocks, ["text", "tool"], "a Playground runs in it");
+    const again = await waitFor(async () => { const t = await byBody("File finding"); return t?.comments.length === had + 4 && t; }, "the answers to show in the diff");
+    await vscode.commands.executeCommand("codestudy.thread.openChat", again);
+    const same = await vscode.commands.executeCommand("codestudy._lastAnswer");
+    assert.equal(same.cells.length, answer.cells.length, "the open notebook comes forward");
+  }
+  console.log("ok - a comment's chat reopens with every tool");
 
   // 7f. The neutral "…with AI" twin runs the same command.
   ed = await vscode.window.showTextDocument(doc);

@@ -2,7 +2,7 @@
   "name": "codestudy",
   "displayName": "CodeStudy",
   "description": "Stop vibing. Start understanding. Study and review code in VS Code: AI explanations with math and diagrams, debugger-style playgrounds you step through, and live plots.",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "publisher": "raster-realms",
   "license": "MIT",
   "icon": "media/logo.png",
@@ -460,6 +460,12 @@
         "title": "✨ Ask a Follow-up",
         "category": "CodeStudy",
         "icon": "$(sparkle)"
+      },
+      {
+        "command": "codestudy.thread.openChat",
+        "title": "💬 Continue in Chat",
+        "category": "CodeStudy",
+        "icon": "$(comment-discussion)"
       },
       {
         "command": "codestudy.review.rename",
@@ -1029,6 +1035,10 @@
           "when": "false"
         },
         {
+          "command": "codestudy.thread.openChat",
+          "when": "false"
+        },
+        {
           "command": "codestudy.askLines",
           "when": "resourceScheme =~ /^codestudy(-edit)?$/"
         },
@@ -1059,9 +1069,14 @@
       ],
       "comments/commentThread/title": [
         {
+          "command": "codestudy.thread.openChat",
+          "group": "inline@0",
+          "when": "commentController == codestudy && commentThread =~ /\\.chat$/"
+        },
+        {
           "command": "codestudy.thread.followUp",
           "group": "inline@0",
-          "when": "commentController == codestudy && !commentThreadIsEmpty"
+          "when": "commentController == codestudy && !commentThreadIsEmpty && !(commentThread =~ /\\.chat$/)"
         },
         {
           "command": "codestudy.thread.severity",
@@ -1071,12 +1086,12 @@
         {
           "command": "codestudy.thread.resolve",
           "group": "inline@2",
-          "when": "commentController == codestudy && commentThread == open"
+          "when": "commentController == codestudy && commentThread =~ /^open/"
         },
         {
           "command": "codestudy.thread.reopen",
           "group": "inline@2",
-          "when": "commentController == codestudy && commentThread == resolved"
+          "when": "commentController == codestudy && commentThread =~ /^resolved/"
         }
       ],
       "comments/comment/title": [

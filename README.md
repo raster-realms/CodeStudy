@@ -248,6 +248,8 @@ A review is a named set of changes to go through, stored in your own git reposit
 - **Resolve and reopen** threads; replying to a resolved thread reopens it.
 - **AI suggestions:** comments Claude writes arrive as ✨ suggestions. **Accept** turns one into a normal comment;
   **Dismiss** hides it but keeps it in the review's history.
+- **💬 Continue in Chat:** the button on any thread Claude wrote in, or any question, opens it as a notebook on that code,
+  with every tool: Math, Diagram, Playground, Plot… What you ask there is added to the thread.
 - Every change is saved to the review in git immediately. Others see it after you [sync](#sharing-reviews-with-your-team).
 
 ## The sidebar
