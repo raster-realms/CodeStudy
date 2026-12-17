@@ -284,6 +284,11 @@ export class AnswerPanel {
     if (!this.panel.visible) this.panel.reveal(undefined, true);
   }
 
+  /** The cell types the input box offers: Change only in a notebook about a review. */
+  private types() {
+    return CELL_TYPES.filter((t) => t.pick && (this.reviewId || !t.reviewOnly));
+  }
+
   /** What the panel shows (used by the integration tests). */
   snapshot() {
     const cells = this.cells.map((c, i) => ({
@@ -307,6 +312,7 @@ export class AnswerPanel {
       diagrams: this.diagrams,
       usage: usageView(this.usage),
       tools: (this.tools.saved ?? []).map((t) => t.label),
+      types: this.types().map((t) => t.id),
     };
   }
 
@@ -457,8 +463,8 @@ export class AnswerPanel {
         const t = cellType(c.type);
         return { id: c.id, n: i + 1, type: c.type, label: t.label, icon: t.icon, question: c.question, status: c.status, steps: this.steps.get(c.id) ?? [], blocks: this.blocksOf(c), sent: c.sent, ai: this.aiName };
       }),
-      types: CELL_TYPES.filter((t) => t.pick),
-      proposals: { ...defaultProposals(!!code), ...this.proposals },
+      types: this.types(),
+      proposals: { ...defaultProposals(!!code, !!this.reviewId), ...this.proposals },
       tools: this.tools.view(),
     });
   }

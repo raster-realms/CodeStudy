@@ -31,7 +31,7 @@ async function main() {
   const review = /Review CodeStudy review (cr-[0-9a-f]+)/.exec(prompt);
   const oneFile = /Review one file of CodeStudy review (cr-[0-9a-f]+): `([^`]+)`/.exec(prompt);
   // A notebook cell (src/ai/notebook/prompts.ts): answered in the JSON format, by cell type.
-  const cell = /^(Chat|Math|Diagram|Pseudocode|Where used) question: (.*)/m.exec(prompt);
+  const cell = /^(Chat|Math|Diagram|Pseudocode|Where used|Change) question: (.*)/m.exec(prompt);
   const cellQuestion = cell?.[2] ?? "";
   // Resuming a conversation Claude Code no longer has: its error, so the extension starts a new one.
   if (args.includes("--resume") && /lose the thread/.test(cellQuestion)) {
@@ -39,7 +39,12 @@ async function main() {
     emit({ type: "result", subtype: "error", is_error: true, result: `No conversation found with session ID: ${args[args.indexOf("--resume") + 1]}` });
     return;
   }
-  if (cell && /prose please/.test(cellQuestion)) {
+  if (cell && /make it return (\d+)/i.test(cellQuestion)) {
+    // A change asked for in a review's chat: suggested in the review.
+    const n = /make it return (\d+)/i.exec(cellQuestion)[1];
+    await call("suggest_edit", { reviewId: process.env.CODESTUDY_TEST_REVIEW, path: "car.ts", edits: [{ oldText: "return 2;", newText: `return ${n};` }], note: "As you asked." });
+    result = "```json\n" + JSON.stringify({ blocks: [{ type: "answer", text: `Suggested: it returns ${n}. Approve it in the review.` }], next: {} }) + "\n```";
+  } else if (cell && /prose please/.test(cellQuestion)) {
     result = "Just prose, not the JSON asked for.";
   } else if (cell) {
     const next = { chat: "Why double it?", math: "How is speed doubled?", plot: "Speed against time" };

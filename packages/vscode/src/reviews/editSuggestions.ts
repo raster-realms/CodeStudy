@@ -1,12 +1,12 @@
 import * as vscode from "vscode";
 import { join } from "node:path";
-import { addThread, editAnchor, fileAtRevision, locateEdit, makeEditSuggestion, textChanges, type EditSuggestion } from "@codestudy/core";
+import { fileAtRevision, locateEdit, suggestEdit, type EditSuggestion } from "@codestudy/core";
 import { getRepo, userName, type Repo } from "../repo.js";
 import { EDIT_SCHEME, parseRevisionUri } from "../uris.js";
 
 /**
  * The editable right side of an uncommitted-changes review (codestudy-edit: URIs). It shows the snapshot; saving it
- * turns each edit into an edit suggestion (a comment with the diff) and puts the snapshot back. Approving a
+ * turns the edits into one edit suggestion (a comment with the diff) and puts the snapshot back. Approving a
  * suggestion applies it to the working-tree file.
  */
 class EditableRevisionProvider implements vscode.FileSystemProvider {
@@ -35,24 +35,14 @@ class EditableRevisionProvider implements vscode.FileSystemProvider {
     const repo = await getRepo();
     if (!ref?.reviewId || !ref.revision || !repo) throw vscode.FileSystemError.NoPermissions(uri);
     const original = await this.snapshot(uri);
-    const changes = await textChanges(repo.git, original, Buffer.from(content).toString("utf8"));
-    if (changes.length) {
-      const author = await userName(repo);
-      const lineCount = original.split(/\r?\n/).length;
-      await repo.store.update(
-        ref.reviewId,
-        (r) => {
-          for (const change of changes) {
-            const comment = makeEditSuggestion(author, change);
-            const [startLine, endLine] = editAnchor(comment.edit!, lineCount);
-            addThread(r, { path: ref.path, revision: ref.revision!, fileContent: original, startLine, endLine, comment });
-          }
-        },
-        `suggest ${changes.length} edit(s)`,
-      );
-      void vscode.window.showInformationMessage(
-        `CodeStudy: ${changes.length} edit suggestion(s) added. Approve one in its comment to apply it to ${ref.path}.`,
-      );
+    const changed = Buffer.from(content).toString("utf8");
+    const author = await userName(repo);
+    // Everything changed in one save is one suggestion, to approve or apply as a whole.
+    const review = await repo.store.load(ref.reviewId);
+    const made = review && (await suggestEdit(repo.git, structuredClone(review), { path: ref.path, revision: ref.revision, original, changed, author }));
+    if (made) {
+      await repo.store.update(ref.reviewId, (r) => void r.threads.push(made), "suggest an edit");
+      void vscode.window.showInformationMessage(`CodeStudy: edit suggestion added. Approve it in its comment, or apply it to ${ref.path}.`);
     }
     // Back to the snapshot: the edits now live in the suggestions. After this save finishes, VS Code reloads.
     this.versions.set(uri.toString(), Date.now());

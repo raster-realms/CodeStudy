@@ -94,6 +94,7 @@ answer, then the next question below it.
 | 📍 **Where used**  | every call site as a link, with why it's called there                            |
 | 🧪 **Playground**  | worked examples you can load, tweak and step through like a debugger (see below) |
 | 📈 **Plot**        | suggested plots of what the code computes (see below)                            |
+| ✏️ **Change**      | in a review's chat only: the change you ask for, as an edit suggestion with its diff |
 
 - **Pick a type, then ask.** Click a type under the input box, or start your question with `/math`, `/diagram`…
   Enter runs it.
@@ -248,6 +249,9 @@ A review is a named set of changes to go through, stored in your own git reposit
 - **Resolve and reopen** threads; replying to a resolved thread reopens it.
 - **AI suggestions:** comments Claude writes arrive as ✨ suggestions. **Accept** turns one into a normal comment;
   **Dismiss** hides it but keeps it in the review's history.
+- **✏️ Edit suggestions:** edit the right side of an uncommitted review and save: your change becomes one suggestion to
+  approve and apply. In a review's chat, a ✏️ **Change** cell has Claude suggest the change you ask for, the same way. No file
+  changes until you apply it.
 - **💬 Continue in Chat:** the button on any thread Claude wrote in, or any question, opens it as a notebook on that code,
   with every tool: Math, Diagram, Playground, Plot… What you ask there is added to the thread.
 - Every change is saved to the review in git immediately. Others see it after you [sync](#sharing-reviews-with-your-team).
@@ -401,7 +405,7 @@ Your teammates need CodeStudy, and access to the repository: read access to get 
 
 - **Your own AI:** CodeStudy runs your own Claude Code under your own account, or a local model. CodeStudy has no
   server. Your reviews leave your computer only when you press Sync, to your own git remote.
-- **Read-only AI:** the AI can read your code and history and write review comments, but it can't edit files, run
+- **Read-only AI:** the AI can read your code and history and write review comments and edit suggestions, but it can't edit files, run
   commands or browse the web.
 - **AI comments are suggestions** until you accept them.
 - **Nothing is compiled or started:** Playgrounds and Plots run in CodeStudy's own simulator, which can't reach your

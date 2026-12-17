@@ -1,4 +1,7 @@
+import { editDiff } from "@codestudy/core";
+import { getRepo } from "../../repo.js";
 import type { CodeSelection } from "../explain/prompts.js";
+import type { TypedBlock } from "./blocks.js";
 import type { AnswerPanel, RunRequest } from "../panel/answerPanel.js";
 import { runPlayground } from "../playground/commands.js";
 import { runPlot } from "../plot/commands.js";
@@ -54,13 +57,40 @@ export async function runCell(runner: AiRunner, panel: AnswerPanel, req: RunRequ
     await (req.type === "playground" ? runPlayground : runPlot)(runner, panel.code, panel, req);
     return;
   }
+  if (req.type === "change" && !panel.reviewId) {
+    const cell = panel.addCell(req.type, req.question);
+    panel.setCellOutput(cell.id, [{ type: "text", text: "A Change is suggested in a review. Ask for it in a review's chat: Ask about This Review, or 💬 Continue in Chat on a comment." }], "error");
+    return;
+  }
   const length = currentLength();
   // Continuing the notebook's conversation: just the question and this cell type's needs. Starting one (a reopened
   // notebook, or a provider that doesn't continue): everything, with the earlier cells summarised.
   const followUp = followUpPrompt({ type: req.type, question: req.question, length, pinned: panel.code, knows: panel.conversationKnows });
   const fresh = cellPrompt({ type: req.type, question: req.question, pinned: panel.code, reviewId: panel.reviewId, reviewWhere: panel.reviewThread?.where, history: panel.history(), length });
-  const res = await runner.run(req.question, followUp, { panel, freshPrompt: fresh, cellType: req.type, question: req.question, structured: true, changesReviews: !!panel.reviewId });
+  // A change is suggested in the review: which one is said every time, as a conversation may have been restarted.
+  const where = req.type === "change" ? `\nSuggest it in CodeStudy review ${panel.reviewId}${panel.reviewThread?.where ?? ""}.` : "";
+  const before = req.type === "change" ? await editSuggestionIds(panel.reviewId!) : undefined;
+  const res = await runner.run(req.question, followUp + where, { panel, freshPrompt: fresh + where, cellType: req.type, question: req.question, structured: true, changesReviews: !!panel.reviewId });
+  if (res && before) await showSuggestedEdits(panel, res.cellId, before);
   if (res) await pinFocus(runner, panel, res.reply?.focus);
+}
+
+/** The ids of a review's edit suggestions. */
+async function editSuggestionIds(reviewId: string): Promise<Set<string>> {
+  const review = await (await getRepo())?.store.load(reviewId);
+  return new Set(review?.threads.flatMap((t) => t.comments.filter((c) => c.edit).map((c) => c.id)) ?? []);
+}
+
+/** Under a Change cell's answer: the diff of every edit suggestion the run added, as it is in the review. */
+async function showSuggestedEdits(panel: AnswerPanel, cellId: string, before: Set<string>) {
+  const review = await (await getRepo())?.store.load(panel.reviewId!);
+  const cell = panel.cell(cellId);
+  if (!review || !cell || cell.status !== "done") return;
+  const made = review.threads.flatMap((t) => t.comments.filter((c) => c.edit && !before.has(c.id)).map((c) => ({ path: t.anchor.path, line: t.anchor.startLine, edit: c.edit! })));
+  const blocks: TypedBlock[] = made.length
+    ? made.map((m) => ({ type: "code", title: `✏️ Suggested edit · ${m.path}:${m.line}`, lang: "diff", code: editDiff(m.edit) }))
+    : [{ type: "text", text: "*No edit was suggested.*" }];
+  panel.setCellOutput(cellId, [...cell.output, ...blocks]);
 }
 
 /** With no code pinned yet, the code the answer named becomes the notebook's: every next cell works on it. */

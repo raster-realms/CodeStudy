@@ -14,6 +14,8 @@ export interface CellType {
   icon: string;
   /** Offered in the input box (Review cells only come from review commands). */
   pick: boolean;
+  /** Offered only in a notebook about a review (its changes become suggestions in it). */
+  reviewOnly?: boolean;
 }
 
 /** The cell types, in the order the input box offers them. */
@@ -25,6 +27,7 @@ export const CELL_TYPES: CellType[] = [
   { id: "used", label: "Where used", icon: "📍", pick: true },
   { id: "playground", label: "Playground", icon: "🧪", pick: true },
   { id: "plot", label: "Plot", icon: "📈", pick: true },
+  { id: "change", label: "Change", icon: "✏️", pick: true, reviewOnly: true },
   { id: "review", label: "Review", icon: "✨", pick: false },
 ];
 

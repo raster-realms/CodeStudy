@@ -151,7 +151,7 @@ export class AiRunner {
       if (e.kind === "toolError") panel.cellStep(cell.id, `✗ ${e.text.slice(0, 200)}`);
       if (e.kind === "tool") {
         panel.cellStep(cell.id, e.step);
-        if (opts.changesReviews && /add_comment|set_review_summary/.test(e.name)) this.onReviewsChanged();
+        if (opts.changesReviews && /add_comment|suggest_edit|set_review_summary/.test(e.name)) this.onReviewsChanged();
       }
       if (e.kind === "result") {
         if (!e.ok && LOST.test(e.text) && panel.conversation) {

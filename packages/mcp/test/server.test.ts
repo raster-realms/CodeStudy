@@ -46,7 +46,7 @@ describe("codestudy MCP server", () => {
   it("exposes the review tools and prompt", async () => {
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(tools).toEqual(
-      ["add_comment", "get_commit", "get_diff", "get_file", "get_review", "list_reviews", "set_review_summary"].sort(),
+      ["add_comment", "get_commit", "get_diff", "get_file", "get_review", "list_reviews", "set_review_summary", "suggest_edit"].sort(),
     );
     const prompts = (await client.listPrompts()).prompts.map((p) => p.name);
     expect(prompts).toContain("review-changes");
@@ -82,5 +82,19 @@ describe("codestudy MCP server", () => {
     const review = JSON.parse(textOf(await client.callTool({ name: "get_review", arguments: { reviewId } })));
     expect(review.threads).toHaveLength(1);
     expect(review.threads[0].comments[0]).toMatchObject({ authorKind: "ai", status: "suggested", author: "Claude" });
+  });
+
+  it("suggests an edit: one suggestion for every part, nothing applied, and refuses text that isn't there once", async () => {
+    const edits = [{ oldText: "speed()", newText: "speed(): number" }, { oldText: "return 2;", newText: "return 3;" }];
+    const ok = await client.callTool({ name: "suggest_edit", arguments: { reviewId, path: "car.ts", edits, note: "As asked." } });
+    expect(textOf(ok)).toMatch(/car\.ts:1-2/);
+    const review = await new ReviewStore(new Git(dir)).load(reviewId);
+    const made = review!.threads.at(-1)!.comments[0];
+    expect(made).toMatchObject({ authorKind: "ai", status: "suggested", edit: { startLine: 1, oldLines: ["export function speed() {", "  return 2;"] } });
+    expect(made.edit!.newLines).toEqual(["export function speed(): number {", "  return 3;"]);
+    expect(made.body).toMatch(/^As asked\./);
+    const missing = await client.callTool({ name: "suggest_edit", arguments: { reviewId, path: "car.ts", edits: [{ oldText: "nope", newText: "x" }] } });
+    expect(missing.isError).toBe(true);
+    expect(textOf(missing)).toMatch(/not in the file/);
   });
 });

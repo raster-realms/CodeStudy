@@ -52,6 +52,10 @@ const GUIDE: Record<string, { say: string; blocks: (keyof typeof BLOCKS)[] }> = 
     say: "Answer, then one Mermaid sequenceDiagram or classDiagram of how classes and objects interact around this code (no loops, branches or arithmetic), then points on the key interactions. No other class involved: say so, no diagram.",
     blocks: ["answer", "diagram", "points"],
   },
+  change: {
+    say: "Make the change asked for with suggest_edit, one call per file with every part of it; read the file first. Then answer in a sentence or two with what you suggested and why. If it can't be done as asked, say so and suggest nothing.",
+    blocks: ["answer", "points"],
+  },
   used: {
     say: "Grep for the uses and read the hits to confirm them. Answer with how many and the pattern, then one point per call site with its ref. None: say how you searched.",
     blocks: ["answer", "points"],
@@ -118,7 +122,7 @@ ${r.knows.size ? 'Same JSON format, fresh "next".' : `\n${FORMAT}`}${r.pinned ? 
 }
 
 /** Proposals before any answer: a few generic ones per type, so the input box is never empty. */
-export function defaultProposals(hasCode: boolean): Record<string, string[]> {
+export function defaultProposals(hasCode: boolean, review = false): Record<string, string[]> {
   const it = hasCode ? "this code" : "the code I'm looking at";
   const all: Record<string, string[]> = {
     chat: [`What does ${it} do?`, "What could go wrong here?"],
@@ -128,6 +132,7 @@ export function defaultProposals(hasCode: boolean): Record<string, string[]> {
     used: ["Where is this called from?"],
     playground: ["Try it with typical and edge inputs"],
     plot: ["What's worth plotting here?"],
+    change: ["Fix what was found here", "Add a comment explaining this"],
   };
-  return Object.fromEntries(CELL_TYPES.filter((t) => t.pick).map((t) => [t.id, all[t.id] ?? []]));
+  return Object.fromEntries(CELL_TYPES.filter((t) => t.pick && (review || !t.reviewOnly)).map((t) => [t.id, all[t.id] ?? []]));
 }

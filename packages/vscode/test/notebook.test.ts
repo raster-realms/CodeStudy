@@ -186,5 +186,6 @@ describe("a cell's prompt", () => {
 
   it("has proposals before any answer", () => {
     expect(Object.keys(defaultProposals(true))).toEqual(["chat", "math", "pseudo", "uml", "used", "playground", "plot"]);
+    expect(Object.keys(defaultProposals(true, true))).toContain("change");
   });
 });

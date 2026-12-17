@@ -125,6 +125,8 @@ export function describeTool(name: string, input: Record<string, unknown>, root?
       return `Reading commit ${s("revision").slice(0, 7)}`;
     case "add_comment":
       return `Commenting on ${s("path")}:${input.startLine ?? ""}`;
+    case "suggest_edit":
+      return `Suggesting an edit to ${s("path")}`;
     case "set_review_summary":
       return "Writing the review summary";
     case "Read":

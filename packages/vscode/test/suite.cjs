@@ -175,6 +175,7 @@ exports.run = async function run() {
   await vscode.commands.executeCommand("codestudy._cellRun", "used", "Who calls speed?");
   answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
   assert.deepEqual(answer.cells.map((c) => c.type), ["chat", "math", "uml", "pseudo", "used"], "added at the end");
+  assert.ok(!answer.types.includes("change"), "no Change tag outside a review");
   assert.deepEqual(answer.cells[3].blocks, ["answer", "code"]);
   await vscode.commands.executeCommand("codestudy._cellDelete", 2);
   await vscode.commands.executeCommand("codestudy._cellDelete", 2);
@@ -442,12 +443,25 @@ exports.run = async function run() {
     await vscode.commands.executeCommand("codestudy._cellRun", "playground", "Examples & Playground");
     answer = await vscode.commands.executeCommand("codestudy._lastAnswer");
     assert.deepEqual(answer.cells.at(-1).blocks, ["text", "tool"], "a Playground runs in it");
-    const again = await waitFor(async () => { const t = await byBody("File finding"); return t?.comments.length === had + 4 && t; }, "the answers to show in the diff");
+    // A Change cell: Claude suggests it as an edit, like a person's; nothing is applied, and the cell shows the diff.
+    assert.ok((await vscode.commands.executeCommand("codestudy._lastAnswer")).types.includes("change"), "the Change tag in a review chat");
+    await vscode.commands.executeCommand("codestudy._cellRun", "change", "Make it return 3");
+    const changed = (await vscode.commands.executeCommand("codestudy._lastAnswer")).cells.at(-1);
+    assert.match(changed.sent.prompt, new RegExp(`Suggest it in CodeStudy review ${reviewId}`));
+    assert.deepEqual(changed.blocks, ["answer", "code"], "the answer, then the suggested diff");
+    assert.match(changed.output[1].code, /- {3}return 2;\n\+ {3}return 3;/);
+    const suggested = (await store.load(reviewId)).threads.flatMap((t) => t.comments).find((c) => c.edit && c.authorKind === "ai");
+    assert.ok(suggested, "Claude's edit suggestion is in the review");
+    assert.deepEqual([suggested.status, suggested.edit.newLines], ["suggested", ["  return 3;"]]);
+    assert.equal(fs.readFileSync(require("node:path").join(repo, "car.ts"), "utf8").includes("return 3"), false, "not applied");
+    await waitFor(async () => (await threads()).some((t) => t.comments[0].contextValue === "editSuggested"), "the suggestion to show in the diff, with its buttons");
+    const again = await waitFor(async () => { const t = await byBody("File finding"); return t?.comments.length === had + 6 && t; }, "the answers to show in the diff");
+    const open = await vscode.commands.executeCommand("codestudy._lastAnswer");
     await vscode.commands.executeCommand("codestudy.thread.openChat", again);
     const same = await vscode.commands.executeCommand("codestudy._lastAnswer");
-    assert.equal(same.cells.length, answer.cells.length, "the open notebook comes forward");
+    assert.equal(same.cells.length, open.cells.length, "the open notebook comes forward");
   }
-  console.log("ok - a comment's chat reopens with every tool");
+  console.log("ok - a comment's chat reopens with every tool, and Claude suggests a change asked for there");
 
   // 7f. The neutral "…with AI" twin runs the same command.
   ed = await vscode.window.showTextDocument(doc);
@@ -619,10 +633,21 @@ exports.run = async function run() {
     shown = await rows();
     assert.ok(!shown.includes("file:tyre.ts"), `the original changes only: ${shown}`);
     await vscode.commands.executeCommand("codestudy.review.showRevision", id, undefined);
+
+    // Saving two separate changes on the editable side: one suggestion for both, which applies as a whole.
+    const editable = vscode.Uri.from({ scheme: "codestudy-edit", path: "/wheel.ts", query: new URLSearchParams({ rev: (await store.load(id)).revisions.at(-1).sha, review: id }).toString() });
+    const edits = async () => (await store.load(id)).threads.filter((t) => t.comments[0].edit);
+    await vscode.workspace.fs.writeFile(editable, Buffer.from("ZERO\none\nTWO\n"));
+    const [one, ...more] = await waitFor(async () => { const e = await edits(); return e.length && e; }, "the edit suggestion");
+    assert.equal(more.length, 0, "one suggestion for the whole save");
+    assert.deepEqual(one.comments[0].edit, { startLine: 1, oldLines: ["zero", "one", "two"], newLines: ["ZERO", "one", "TWO"] });
+    assert.match(one.comments[0].body, /- zero\n\+ ZERO\n {2}one\n- two\n\+ TWO/);
+    await vscode.commands.executeCommand("codestudy.comment.applyEdit", { reviewId: id, threadId: one.id, commentId: one.comments[0].id });
+    await waitFor(() => fs.readFileSync(path.join(repo, "wheel.ts"), "utf8") === "ZERO\none\nTWO\n", "the edit applied to the file");
     await store.delete(id);
     for (const f of ["wheel.ts", "tyre.ts"]) fs.rmSync(path.join(repo, f));
   }
-  console.log("ok - updating a review of uncommitted changes, and switching between its revisions");
+  console.log("ok - updating a review of uncommitted changes, switching between its revisions, one edit suggestion per save");
 
   // 8. A missing Claude Code shows the install help instead of failing silently.
   await vscode.workspace

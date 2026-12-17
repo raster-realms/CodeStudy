@@ -293,11 +293,17 @@ in the gutter; hover any change to see **who reviewed it**. File rows show who m
 
 Change marks apply to a file's main diff (base → last commit), not to Compare Revisions….
 
-### Suggesting edits (uncommitted changes)
+### Suggesting edits
 
 In a review of **uncommitted changes**, the right side of a diff can be edited. Change the code there and save
-(`Ctrl+S`): each edit becomes an **✏️ Edit suggestion**, a comment on those lines showing the edit as a diff, and the
-right side goes back to the snapshot. Your working-tree files aren't touched yet.
+(`Ctrl+S`): everything you changed in that file becomes one **✏️ Edit suggestion**, a comment on those lines showing
+the edit as a diff, and the right side goes back to the snapshot. Your working-tree files aren't touched yet.
+
+**Claude can suggest edits too.** In any review's chat (Ask about the review, Continue in Chat on a comment, Review
+with Claude), pick the **✏️ Change** tag and say what to change: "rename it to maxSpeed", "add a null check here". Claude
+adds it to the review as an edit suggestion, like yours, with a line on why, and the cell shows its diff. (Asking in a
+Chat cell works too; Change makes sure the answer is a suggestion.) It changes no file: you approve and apply it the same way. Claude can
+suggest edits in any review, not only uncommitted ones; applying needs the lines to still be in your working tree.
 
 Edit suggestions are approved per person: **👍 Approve** adds your approval (click again to withdraw it), and the
 suggestion's label lists everyone who approved. Approving doesn't change any file. **📝 Apply to My Files** writes the
